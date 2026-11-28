@@ -25,6 +25,13 @@ class Settings(BaseSettings):
     langfuse_public_key: str = ""
     langfuse_secret_key: str = ""
     langfuse_base_url: str = "https://cloud.langfuse.com"
+    # A2A (Phase 8): AGENT_<NAME>_MODE=local|a2a; the token is the agent's bearer secret
+    agent_analyst_mode: str = "local"
+    agent_researcher_mode: str = "local"
+    agent_analyst_url: str = "http://127.0.0.1:9101"
+    agent_researcher_url: str = "http://127.0.0.1:9102"
+    agent_analyst_token: str = ""
+    agent_researcher_token: str = ""
     # LangSmith (optional): LangChain/LangGraph trace there when these are set; .env only
     langsmith_tracing: bool = False
     langsmith_api_key: str = ""

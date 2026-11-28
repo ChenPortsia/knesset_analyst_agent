@@ -102,6 +102,20 @@ def trace_in_phoenix(trace_id: str, wait_s: float = 10) -> bool:
     return False
 
 
+def span_names(trace_id: str, wait_s: float = 15) -> set[str]:
+    """The names of a trace's spans in Phoenix (from every service that joined it)."""
+    url = f"{settings().phoenix_url}/v1/projects/{PROJECT}/spans"
+    deadline, names = time.monotonic() + wait_s, set()
+    while time.monotonic() < deadline:
+        resp = httpx.get(url, params={"trace_id": trace_id, "limit": 1000}, timeout=10)
+        if resp.status_code == 200:
+            names = {s["name"] for s in resp.json()["data"]}
+            if names:
+                return names
+        time.sleep(1)
+    return names
+
+
 def trace_link(trace_id: str) -> str:
     return f"{settings().phoenix_url}/redirects/traces/{trace_id}"
 

@@ -402,6 +402,26 @@
   - `bill_votes` labels the last vote `final` (it had read "סעיף 9" in its subject and said "second", so answers doubted the final vote).
 - Tests: 122.
 
+## Phase 8 — A2A layer (built; notebook 08 to run)
+
+**Built**
+- `agents/a2a.py` on the official `a2a-sdk` 1.3.1 (A2A spec 1.0, JSON-RPC over HTTP, Starlette + uvicorn):
+  - an agent card per agent at `/.well-known/agent-card.json`: skill, JSON in and out, streaming, bearer auth scheme;
+  - `SpecialistExecutor`: an `AgentTask` JSON data part in, the same `specialist.run` as local mode, an `AgentResult` data artifact out; status updates stream "started", each tool call ("tool search_text") and "done";
+  - a bearer token per agent (`AGENT_<NAME>_TOKEN`); every route but the card answers 401 without it; the server refuses to start without a token;
+  - `A2AClient` implements `AgentClient` (`run(task, budget)`): it passes the budget left, charges the remote cost to the question's budget, and turns a remote failure into the task's error. `client_for` picks it when `AGENT_<NAME>_MODE=a2a`; the orchestrator code is unchanged.
+  - Trace context: the client sends W3C `traceparent` in the message metadata and as a header; the server runs the specialist under it, so its `agent.<name>` span joins the question's trace (in Phoenix, Langfuse and LangSmith).
+  - protobuf data parts store every number as a double; `ints()` turns whole numbers back into integers (chunk ids, counts).
+- CLI: `knesset a2a-serve analyst|researcher [--host --port --public-url]`, `knesset a2a-card <url>`.
+- Docker: services `agent-analyst` and `agent-researcher` (profile `a2a`, `make a2a`), ports 127.0.0.1:9101/9102. The researcher image is built with `EXTRAS=embed` (torch, bge-m3, reranker) and runs them on CPU; natively (`uv run --extra embed knesset a2a-serve researcher`) it uses the Mac GPU.
+- Tests (137): card and auth, the AgentTask → AgentResult round trip equal to local (findings, evidence, integer ids, cost charged once), a wrong token as a task error, the full graph with a remote researcher giving the same answer, sources, verdict and cost as local, mode switching, and an interop test with the SDK's generic client streaming progress. Smoke test of the real server (uvicorn): the card is public, a request without the token gets 401, a plain JSON-RPC `SendMessage` from curl gets a task (failed, with "send an AgentTask as a JSON data part").
+- Notebook `08_a2a` (paid, capped at $2): cards, a raw call with streaming, the 10 smoke questions in `local` and `a2a` mode (answers, latency, cost), the trace stitched across services.
+
+**Open**
+- Not yet run on the Mac: notebook 08 with both servers up (latency and cost overhead to measure).
+- Model overrides in `eval/configs.yaml` do not reach a remote agent: it uses its own `agents.yaml`.
+- The card's URL is the host-side one (`--public-url`), for an orchestrator running natively; an orchestrator inside docker would need the service names.
+
 ## Changes to the plan
 
 - 24 Nov 2026, the user: the per-question agent timeout is 150 s (PLAN §7 said 90 s): text questions finished at 91–98 s in the first notebook-07 run.

@@ -149,8 +149,11 @@ def keep_seen(findings: list[Finding], seen: dict[tuple[str, str], str | None]) 
     return out
 
 
-def run(task: AgentTask, budget: Budget, models: ModelFactory = chat_model) -> AgentResult:
-    """One specialist task. Errors and limits come back in the result, not as exceptions."""
+def run(
+    task: AgentTask, budget: Budget, models: ModelFactory = chat_model, callbacks: list = ()
+) -> AgentResult:
+    """One specialist task. Errors and limits come back in the result, not as exceptions.
+    `callbacks` see every model and tool call (the A2A server streams tool progress with it)."""
     agent = task.agent
     with tracer().start_as_current_span(f"agent.{agent}") as span:
         span.set_attribute("agent", agent)
@@ -164,7 +167,7 @@ def run(task: AgentTask, budget: Budget, models: ModelFactory = chat_model) -> A
             budget.step(f"{agent} {task.task_id}")
             model = models(agent, effort(agent))
             config = {
-                "callbacks": [BudgetCallback(budget, agent)],
+                "callbacks": [BudgetCallback(budget, agent), *callbacks],
                 "recursion_limit": 10 * MAX_CALLS,
             }
             messages, answer = run_agent(subgraph(agent, model), text, config)

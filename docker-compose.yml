@@ -74,5 +74,34 @@ services:
     <<: *app
     command: ["/usr/local/bin/supercronic", "deploy/crontab"]
 
+  # Phase 8: specialists over A2A (`make a2a`). The card URL is the host-side one, for an
+  # orchestrator running natively; the researcher image adds torch and runs the models on CPU.
+  agent-analyst:
+    <<: *app
+    profiles: ["a2a"]
+    command: ["knesset", "a2a-serve", "analyst", "--host", "0.0.0.0", "--port", "9101",
+              "--public-url", "http://127.0.0.1:9101"]
+    ports:
+      - "127.0.0.1:9101:9101"
+
+  agent-researcher:
+    <<: *app
+    profiles: ["a2a"]
+    build:
+      context: .
+      args: {EXTRAS: embed}
+    image: knesset-app-embed
+    environment:
+      HOME: /tmp
+      DB_HOST: db
+      DB_PORT: "5432"
+      PHOENIX_URL: http://phoenix:6006
+      TZ: Asia/Jerusalem
+      HF_HOME: /app/logs/hf  # downloaded models survive restarts
+    command: ["knesset", "a2a-serve", "researcher", "--host", "0.0.0.0", "--port", "9102",
+              "--public-url", "http://127.0.0.1:9102"]
+    ports:
+      - "127.0.0.1:9102:9102"
+
 volumes:
   pgdata:

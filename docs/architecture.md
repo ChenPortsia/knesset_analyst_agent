@@ -73,6 +73,23 @@ final vote by faction), `top_participants` (attendance lists), `compute` (arithm
 checks). The verifier gets the passages the specialists already read, and is told when every
 number was already checked in code.
 
+## A2A (Phase 8)
+
+The analyst and researcher can run as separate A2A services (official `a2a-sdk`, spec 1.0,
+JSON-RPC). The orchestrator talks to every specialist through `AgentClient`; `LocalClient`
+calls it in process, `A2AClient` over HTTP — chosen per agent by `AGENT_<NAME>_MODE`.
+
+```mermaid
+flowchart LR
+    O[Orchestrator graph] -->|AgentTask JSON data part<br/>Bearer token · traceparent| A[agent-analyst :9101]
+    O -->|same| R[agent-researcher :9102]
+    A -->|status: started · tool … · done<br/>AgentResult artifact| O
+    R -->|same| O
+    X[Any A2A client] -.->|GET /.well-known/agent-card.json| A
+```
+
+The question stays one trace: the server runs the task under the caller's `traceparent`.
+
 ## What runs where
 
 | Part | Technology |

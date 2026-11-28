@@ -386,6 +386,43 @@ def evaluate(
     tracing.flush()
 
 
+@app.command("a2a-serve")
+def a2a_serve(
+    agent: str = typer.Argument(..., help="analyst or researcher"),
+    host: str = typer.Option("127.0.0.1", help="0.0.0.0 inside docker"),
+    port: int = typer.Option(0, help="Default: the port of AGENT_<NAME>_URL"),
+    public_url: str = typer.Option("", help="The URL in the agent card (default AGENT_<NAME>_URL)"),
+) -> None:
+    """Serve a specialist over A2A: agent card at /.well-known/agent-card.json, JSON-RPC at /,
+    bearer token AGENT_<NAME>_TOKEN. Its traces go to Phoenix (and Langfuse) like the CLI's."""
+    from urllib.parse import urlparse
+
+    import uvicorn
+
+    from knesset import tracing
+    from knesset.agents import a2a
+
+    s = settings()
+    url = public_url or getattr(s, f"agent_{agent}_url")
+    tracing.setup()
+    tracing.instrument_llm()
+    server = a2a.app(agent, url, getattr(s, f"agent_{agent}_token"))
+    typer.echo(f"a2a    {agent} at {url} (card {url}{a2a.CARD_PATH})")
+    uvicorn.run(server, host=host, port=port or urlparse(url).port or 80, log_level="warning")
+
+
+@app.command("a2a-card")
+def a2a_card(url: str = typer.Argument(..., help="The agent's base URL")) -> None:
+    """Print an A2A agent's card (public: no token needed)."""
+    import json
+
+    from knesset.agents import a2a
+
+    card = httpx.get(url.rstrip("/") + a2a.CARD_PATH, timeout=10)
+    card.raise_for_status()
+    typer.echo(json.dumps(card.json(), ensure_ascii=False, indent=2))
+
+
 @app.command()
 def traces(n: int = typer.Option(10, help="How many recent questions")) -> None:
     """Recent agent questions from Phoenix: path, verdict, cost, steps and the answer."""

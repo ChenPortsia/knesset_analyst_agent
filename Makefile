@@ -2,7 +2,7 @@ COMPOSE := docker compose
 export HOST_UID := $(shell id -u)
 export HOST_GID := $(shell id -g)
 
-.PHONY: up down status migrate dbt registry extract chunk speakers links embed ner warm sync sync-full sync-deletes fixtures test lint fmt notebooks psql logs
+.PHONY: a2a up down status migrate dbt registry extract chunk speakers links embed ner warm sync sync-full sync-deletes fixtures test lint fmt notebooks psql logs
 
 .env:
 	cp .env.example .env
@@ -70,6 +70,9 @@ lint:
 fmt:
 	uv run ruff check --fix .
 	uv run ruff format .
+
+a2a:  # the analyst and researcher as A2A services (docker; researcher on CPU)
+	$(COMPOSE) --profile a2a up -d --build agent-analyst agent-researcher
 
 notebooks:
 	uv run --extra embed jupytext --to ipynb --execute notebooks/[0-9]*.py

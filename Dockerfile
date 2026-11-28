@@ -15,9 +15,11 @@ RUN apt-get update \
 WORKDIR /app
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy \
     PATH=/opt/venv/bin:$PATH PYTHONUNBUFFERED=1
+# EXTRAS=embed adds torch + sentence-transformers (the A2A researcher image)
+ARG EXTRAS=""
 COPY pyproject.toml uv.lock ./
-RUN uv sync --locked --no-dev --no-install-project
+RUN uv sync --locked --no-dev --no-install-project ${EXTRAS:+--extra $EXTRAS}
 COPY . .
-RUN uv sync --locked --no-dev
+RUN uv sync --locked --no-dev ${EXTRAS:+--extra $EXTRAS}
 
 CMD ["knesset", "status"]
