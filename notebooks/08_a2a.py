@@ -102,8 +102,8 @@ updates, result = a2a.run_sync(lambda: raw_call("analyst", {
     "instruction": "How many bills passed in Knesset 25? One number, with the SQL."}))  # fmt: skip
 spent += result["usage"]["cost_usd"]
 print("\n".join(updates))
+assert result.get("error") is None and result["findings"], f"analyst error: {result.get('error')}"
 print(result["findings"][0]["claim"], "|", result["findings"][0]["evidence"][0]["ref"])
-assert result["findings"] and result["error"] is None
 
 # %% [markdown]
 # ## 3 · The same questions, local vs a2a
