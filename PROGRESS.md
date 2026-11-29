@@ -402,7 +402,7 @@
   - `bill_votes` labels the last vote `final` (it had read "סעיף 9" in its subject and said "second", so answers doubted the final vote).
 - Tests: 122.
 
-## Phase 8 — A2A layer (built; notebook 08 to run)
+## Phase 8 — A2A layer (done)
 
 **Built**
 - `agents/a2a.py` on the official `a2a-sdk` 1.3.1 (A2A spec 1.0, JSON-RPC over HTTP, Starlette + uvicorn):
@@ -417,8 +417,15 @@
 - Tests (137): card and auth, the AgentTask → AgentResult round trip equal to local (findings, evidence, integer ids, cost charged once), a wrong token as a task error, the full graph with a remote researcher giving the same answer, sources, verdict and cost as local, mode switching, and an interop test with the SDK's generic client streaming progress. Smoke test of the real server (uvicorn): the card is public, a request without the token gets 401, a plain JSON-RPC `SendMessage` from curl gets a task (failed, with "send an AgentTask as a JSON data part").
 - Notebook `08_a2a` (paid, capped at $2): cards, a raw call with streaming, the 10 smoke questions in `local` and `a2a` mode (answers, latency, cost), the trace stitched across services.
 
+**Notebook-08 run (Mac, 29 Nov 2026, ≈ $0.25, all checks passed)**, both servers native in their own terminals:
+- Cards public, POST without the token → 401. Raw call from the SDK's generic client: analyst streamed "started → tool metric → done" in 4 s, 573 bills with the SQL.
+- The 10 questions, local vs a2a (mean per question): cost $0.012 vs $0.011, time 45.8 s vs 50.2 s (**+4.4 s**, about 10%), sources 3.7 vs 3.9. Same numbers in both modes (573 = 363/199/11; Finance 1,154 sessions; 5.21% of Finance words to the 2025 budget law; Education 176 queries). Cost overhead: none (the same model calls run on the server).
+- No `a2a:` errors. One trace across services: 9/9 questions that called a remote agent have the server's `agent.<name>` span in the question's trace (the construction-waste question went to the summarizer, local).
+- Fixes on the way: `run_sync` (Jupyter's running loop); the stitching check reads only our `a2a.<agent>` spans (the SDK traces its internals as `a2a.client…`/`a2a.server…`); the run table is saved to `logs/notebook08/` before the checks.
+
 **Open**
-- Not yet run on the Mac: notebook 08 with both servers up (latency and cost overhead to measure).
+- English questions sometimes get Hebrew answers ("Which committees…", "How did the factions vote…", both modes): the writer follows the Hebrew findings, not the question.
+- `bill_votes`' "last vote = final" is wrong for the 2025 budget law: its last vote is "סעיף 9" (one section), not the third reading. The writer flagged it in a caveat; the tool needs a better final-vote rule.
 - Model overrides in `eval/configs.yaml` do not reach a remote agent: it uses its own `agents.yaml`.
 - The card's URL is the host-side one (`--public-url`), for an orchestrator running natively; an orchestrator inside docker would need the service names.
 
