@@ -52,25 +52,31 @@ def compile_metric(
     name: str, by: list[str] | None = None, filters: dict[str, Any] | None = None, limit: int = 25
 ) -> tuple[str, dict]:
     """The SQL and parameters for a metric grouped `by` dimensions and filtered by dimension
-    values (ids for dimensions with a key) and date_from / date_to."""
+    values (ids for dimensions with a key), `<dimension>_like` (the dimension's text contains
+    any of the words, e.g. {"item_like": ["גיוס"]}) and date_from / date_to."""
     metrics = layer()["metrics"]
     if name not in metrics:
         raise ValueError(f"unknown metric {name!r}; metrics: {sorted(metrics)}")
     m, d = metrics[name], dims(name)
     by = [alias(x, d) for x in by or []]
     filters = {alias(f, d): v for f, v in (filters or {}).items()}
-    bad = [x for x in by + [f for f in filters if f not in ("date_from", "date_to")] if x not in d]
+    named = [f.removesuffix("_like") for f in filters if f not in ("date_from", "date_to")]
+    bad = [x for x in by + named if x not in d]
     if bad:
         raise ValueError(f"{name} has no dimension {bad}; dimensions: {sorted(d)}")
     if (filters.get("date_from") or filters.get("date_to")) and not m.get("date"):
         raise ValueError(f"{name} has no date to filter on")
-    joins = dict.fromkeys(d[x]["join"] for x in by + list(filters) if d.get(x, {}).get("join"))
+    joins = dict.fromkeys(d[x]["join"] for x in by + named if d.get(x, {}).get("join"))
     where, params = [m.get("where") or "true"], {}
     for f, value in filters.items():
         if f == "date_from":
             where.append(f"{m['date']} >= %(date_from)s")
         elif f == "date_to":
             where.append(f"{m['date']} < %(date_to)s::date + 1")
+        elif f.endswith("_like"):
+            words = value if isinstance(value, list) else [value]
+            value = [f"%{w}%" for w in words]
+            where.append(f"{d[f.removesuffix('_like')]['expr']} ilike any(%({f})s)")
         else:
             value = value if isinstance(value, list) else [value]
             where.append(f"{d[f].get('key', d[f]['expr'])} = any(%({f})s)")

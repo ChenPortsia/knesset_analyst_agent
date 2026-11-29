@@ -104,7 +104,7 @@ def test_eval_goes_on_after_an_error_and_resumes(data, tmp_path, monkeypatch):  
 
 def test_eval_set_is_well_formed():
     questions = evals.load(evals.QUESTIONS)
-    assert len({q["id"] for q in questions}) == len(questions) == 29
+    assert len({q["id"] for q in questions}) == len(questions) == 32
     for q in questions:
         assert q["kind"] in ("sql", "text") and q["question"]
         assert q.get("sql") if q["kind"] == "sql" else q.get("expect"), q["id"]

@@ -11,6 +11,7 @@ from knesset.tools.common import resolve_entity
 from knesset.tools.metrics import (
     agenda_breakdown,
     bill_votes,
+    compare_sessions,
     compute,
     metric,
     top_participants,
@@ -27,6 +28,7 @@ AGENT_TOOLS: dict[str, list[Callable[..., dict]]] = {
         metric,
         bill_votes,
         agenda_breakdown,
+        compare_sessions,
         sql_query,
         describe_schema,
         compute,

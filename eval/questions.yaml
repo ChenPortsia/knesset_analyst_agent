@@ -195,3 +195,26 @@
     - [תקשורת, communication]
     - [אנרגיה, energy, צרכנ, consumer]
     - ["%"]
+- id: committees_cost_of_living
+  kind: sql
+  question: How many committees had the cost of living (יוקר המחיה) on their agenda in the 25th Knesset?
+  sql: >-
+    select count(distinct s.committee_id) from marts.fct_session_item si
+    join marts.fct_committee_session s on s.committee_session_id = si.session_id
+    where si.session_type = 'committee' and s.knesset_num = 25
+      and si.item_name ilike '%יוקר המחיה%'
+- id: chaired_by_official
+  kind: sql
+  question: בכמה ישיבות ועדה בכנסת ה-25 ניהל את הישיבה יו"ר הוועדה הרשמי?
+  sql: >-
+    select count(*) from marts.fct_committee_session_profile
+    where knesset_num = 25 and chair_kind = 'official'
+- id: chair_differences
+  kind: text
+  question: >-
+    In the 25th Knesset, did committee sessions chaired by someone other than the official chair
+    differ from those the official chair ran (length, agenda, attendance)?
+  expect:
+    - [official, הרשמי]
+    - [minute, דקות]
+    - [median, חציון, average, ממוצע, mean]

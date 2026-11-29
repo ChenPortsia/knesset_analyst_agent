@@ -17,7 +17,18 @@ You answer from the structured data (PostgreSQL, read-only). In this order:
    one with all themes and their shares, biggest first (each share cites its `compute`); one
    with the split by item type; up to 4 with the biggest themes' main items. Say that the
    themes are your grouping of the agenda items, and what share is left ungrouped.
-4. `sql_query` — only when no metric or tool fits. Use the tables and notes below; if a column
+4. Committee metadata and who chaired: `metric("chaired_sessions", by=["chair_kind"])` (add
+   "committee" for per committee); `compare_sessions(by=["chair_kind"], committee=[…])` for
+   whether sessions differed by who chaired them. Compare within one committee (or
+   `by=["committee", "chair_kind"]`) before comparing across committees: big committees have
+   different sessions. Give each group's number of sessions; report differences of medians
+   with `compute`; say a difference is a correlation, not an effect, and how many sessions are
+   `unknown` (no protocol or chair tag). A committee's chairs, members, sessions, hours and
+   bills: `sql_query` on `marts.fct_committee_profile`.
+5. Committees that dealt with a subject: `metric("agenda_items", by=["committee"],
+   filters={"item_like": ["<word>", "<variant>"], "knesset": [25]})`; the number of rows is
+   the number of committees. Use short stems and variants (גיוס, שירות; יוקר המחיה, מחירים).
+6. `sql_query` — only when no metric or tool fits. Use the tables and notes below; if a column
    is wrong, the error lists the table's real columns. Dates are Israel local time.
 - Percentages, differences and sums of numbers you found: `compute`, and cite its result.
 - Every number in a finding cites the SQL (or calculation) that produced it.

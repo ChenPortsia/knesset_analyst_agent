@@ -16,6 +16,11 @@ STAGES = [  # (pattern in the vote's title or subject, stage); first match wins
     (r"טרומית", "preliminary"),
     (r"שנייה|סעיף|הסתייגו", "second"),
 ]
+FEATURES = ("duration_min", "n_items", "n_bill_items", "n_topic_items", "words", "n_speakers",
+            "n_members_present", "n_guests", "chair_word_share")  # fmt: skip
+GROUPS = {"chair_kind": "chair_kind", "committee": "committee_name", "type": "type_desc",
+          "chair_faction": "chair_faction", "knesset": "knesset_num",
+          "chair": "chair_name"}  # fmt: skip
 OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
        ast.Div: operator.truediv, ast.USub: operator.neg}  # fmt: skip
 
@@ -122,6 +127,48 @@ def agenda_breakdown(
         "words_by_section": parts["words_by_section"]["rows"],
         "evidence": evidence,
     }
+
+
+@tool
+def compare_sessions(
+    by: list[str] | None = None,
+    committee: list[int] | None = None,
+    knesset: list[int] | None = None,
+    date_from: str | None = None,
+    date_to: str | None = None,
+) -> dict:
+    """Compare committee sessions between groups — by default who chaired them (chair_kind:
+    official, member, substitute_member, other, unknown); also committee, chair_faction, type,
+    knesset or chair, or several (e.g. ["committee", "chair_kind"] to compare within each
+    committee). Per group: sessions, and the median and mean of each feature: length in
+    minutes, agenda items, bill items, general subjects, words, speakers, members present,
+    guests, the chair's share of words. Protocol features cover sessions with a protocol."""
+    by = by or ["chair_kind"]
+    if bad := [b for b in by if b not in GROUPS]:
+        raise ValueError(f"cannot group by {bad}; groups: {sorted(GROUPS)}")
+    where, params = ["true"], {}
+    for name, col, value in (("committee", "committee_id", committee),
+                             ("knesset", "knesset_num", knesset)):  # fmt: skip
+        if value:
+            where.append(f"{col} = any(%({name})s)")
+            params[name] = value
+    if date_from:
+        where.append("start_date >= %(date_from)s")
+        params["date_from"] = date_from
+    if date_to:
+        where.append("start_date < %(date_to)s::date + 1")
+        params["date_to"] = date_to
+    groups = [f"{GROUPS[b]} as {b}" for b in by]
+    stats = [f"round(percentile_cont(0.5) within group (order by {f})::numeric, 2) as {f}_median, "
+             f"round(avg({f})::numeric, 2) as {f}_mean" for f in FEATURES]  # fmt: skip
+    keys = ", ".join(str(i + 1) for i in range(len(by)))
+    rows, sql = query(
+        f"select {', '.join(groups)}, count(*) as sessions, {', '.join(stats)} "
+        f"from marts.fct_committee_session_profile where {' and '.join(where)} "
+        f"group by {keys} order by {keys} limit 200",
+        params,
+    )
+    return {"by": by, "groups": rows, "evidence": [{"type": "sql", "ref": sql}]}
 
 
 @tool

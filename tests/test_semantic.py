@@ -9,7 +9,14 @@ from test_search import chunks, encode  # noqa: F401
 
 from knesset import semantic
 from knesset.db import connect
-from knesset.tools.metrics import agenda_breakdown, bill_votes, compute, metric, top_participants
+from knesset.tools.metrics import (
+    agenda_breakdown,
+    bill_votes,
+    compare_sessions,
+    compute,
+    metric,
+    top_participants,
+)
 from knesset.tools.sql import sql_query
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -40,6 +47,17 @@ create table marts.fct_session_item as select * from (values
     ('c:3', 'committee', 2, 2, 900, 'חוק א'),
     ('p:1', 'plenum', 50, 2, 900, 'חוק א')) as t
     (session_item_key, session_type, session_id, item_type_id, item_id, item_name);
+create table marts.fct_committee_session_profile as select * from (values
+    (1::bigint, 7::bigint, 'ועדת הכספים'::text, 25, '2025-01-05'::timestamp, 'פתוחה'::text,
+     60, 2, 1, 1, 1000, 5, 4, 3, 1::bigint, 'דוד ביטן'::text, 'official'::text, 0.3,
+     'הליכוד'::text),
+    (2, 7, 'ועדת הכספים', 25, '2025-02-05', 'פתוחה', 120, 1, 1, 0, 3000, 9, 2, 6, 2::bigint,
+     'אלון שוסטר', 'member', 0.1, 'יש עתיד'),
+    (3, 7, 'ועדת הכספים', 25, '2025-03-05', 'פתוחה', 80, 1, 0, 1, 2000, 7, 3, 4, 1::bigint,
+     'דוד ביטן', 'official', 0.5, 'הליכוד')) as t
+    (committee_session_id, committee_id, committee_name, knesset_num, start_date, type_desc,
+     duration_min, n_items, n_bill_items, n_topic_items, words, n_speakers, n_members_present,
+     n_guests, chair_person_id, chair_name, chair_kind, chair_word_share, chair_faction);
 create table marts.fct_plenum_session as
     select 50::bigint plenum_session_id, 25 knesset_num, '2025-03-24'::timestamp start_date;
 create table marts.fct_vote as select * from (values
@@ -145,6 +163,31 @@ def test_agenda_breakdown_counts_a_committees_agenda(marts):
     for e in result["evidence"]:  # every number re-runs from its cited SQL
         sql_query(e["ref"])
     assert agenda_breakdown([7], [25], date_from="2025-02-01")["totals"]["appearances"] == 1
+
+
+def test_committees_on_a_subject_and_who_chaired(marts):
+    rows = metric("agenda_items", ["committee"], {"item_like": ["יוקר", "מחירים"]})["rows"]
+    assert rows == [{"committee": "ועדת הכספים", "agenda_items": 1}]  # one committee
+    assert metric("agenda_items", None, {"item_like": "חוק"})["rows"] == [{"agenda_items": 2}]
+    with pytest.raises(ValueError, match="dimension"):
+        metric("agenda_items", None, {"subject_like": ["x"]})
+    chairs = metric("chaired_sessions", ["chair_kind"])["rows"]
+    assert chairs == [{"chair_kind": "official", "chaired_sessions": 2},
+                      {"chair_kind": "member", "chaired_sessions": 1}]  # fmt: skip
+
+
+def test_compare_sessions_by_who_chaired(marts):
+    result = compare_sessions(["chair_kind"], committee=[7], knesset=[25])
+    by_kind = {g["chair_kind"]: g for g in result["groups"]}
+    assert by_kind["official"]["sessions"] == 2 and by_kind["member"]["sessions"] == 1
+    assert by_kind["official"]["duration_min_median"] == 70  # median of 60 and 80
+    assert by_kind["member"]["words_mean"] == 3000
+    sql_query(result["evidence"][0]["ref"])  # the cited SQL re-runs
+    within = compare_sessions(["committee", "chair_kind"], date_from="2025-02-01")["groups"]
+    assert [(g["committee"], g["chair_kind"], g["sessions"]) for g in within] == [
+        ("ועדת הכספים", "member", 1), ("ועדת הכספים", "official", 1)]  # fmt: skip
+    with pytest.raises(ValueError, match="group"):
+        compare_sessions(["gender"])
 
 
 def test_top_participants_counts_sessions(marts):

@@ -36,5 +36,12 @@ Examples:
 - "תעשה לי פילוח, על איזה נושאים מדברים בוועדת הכספים?" → resolve the committee (its id in
   Knesset 25) → t1 analyst: agenda_breakdown for committee <id>, Knesset 25; group the agenda
   into themes with each theme's share, plus the split by item type. No text search.
+- "באיזה מהוועדות ניהל את הישיבות היו"ר הרשמי ובאילו ממלא מקום, והאם היו הבדלים?" →
+  t1 analyst: chaired_sessions by committee and chair_kind, Knesset 25; t2 analyst:
+  compare_sessions by chair_kind (overall and within the biggest committees) — sessions per
+  group, length, agenda, attendance; differences as correlations.
+- "How many committees dealt with the cost of living?" → t1 analyst: agenda_items by committee
+  with item_like ["יוקר המחיה", "מחירים"], Knesset 25; t2 researcher: facets by committee for
+  "יוקר המחיה" (mentions in speech, a wider measure).
 - "How much of the Finance Committee's time went to the 2025 budget?" → resolve the committee →
   t1 researcher: share_of_words by section for committee <id>, Knesset 25; the 2025 budget items' share.

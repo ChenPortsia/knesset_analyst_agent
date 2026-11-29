@@ -26,8 +26,14 @@ glossary:
     means: spoken words, not minutes (protocols have no timestamps). Metric `words_spoken` / `share_of_words`.
   - terms: [ארגונים שהופיעו, מוזמנים, נוכחים, attended, organizations that appeared]
     means: the protocols' attendance lists (`text.participants`), not names mentioned in speech.
-  - terms: [פילוח, על מה מדברים, באילו נושאים עוסקת, נושאים בוועדה, agenda, breakdown, what does the committee deal with]
-    means: "a committee's agenda, aggregated: its agenda items by type and subject, with their share of appearances and of words. Not a text search. Tool `agenda_breakdown`."
+  - terms: [פילוח, על מה מדברים, נושאים בוועדה, agenda, breakdown]
+    means: "a committee's agenda, aggregated (items by type and subject, with shares); not a text search. `agenda_breakdown`."
+  - terms: [כמה ועדות עסקו, אילו ועדות דנו, which committees dealt with]
+    means: "committees with the subject on their agenda (`agenda_items` by committee, `item_like`); mentions in speech are wider."
+  - terms: [ניהל את הישיבה, ממלא מקום, מחליף, chaired, substitute]
+    means: "who chaired a committee session (`chair_kind`): official (the committee's chair that day), member, substitute_member (מ\"מ חבר ועדה), other (MK not on the committee), unknown (no protocol or chair tag). Metric `chaired_sessions`; differences: `compare_sessions`."
+  - terms: [מאפייני ועדה, נתוני ועדה, committee metadata]
+    means: "`marts.fct_committee_profile`; per session `fct_committee_session_profile`."
   - terms: [כנסת ה-25, the 25th Knesset]
     means: "`knesset_num = 25` (Nov 2022 – ); the 26th is the next one."
 
@@ -81,6 +87,21 @@ entities:
       government_num, start_date, finish_date, is_current
     notes:
       - "Committee chairs: `position_desc like '%יו\"ר%'` with committee_id; ministers: ministry_id is not null."
+  committee_profile:
+    table: marts.fct_committee_profile
+    key: committee_id
+    columns: committee_name, knesset_num, category_desc, committee_type_desc, chairs (names),
+      members, substitute_members, sessions, sessions_with_protocol, hours, median_duration_min,
+      agenda_items, bill_items, query_items, topic_items, bills_prepared, bills_passed,
+      chaired_official / _member / _substitute_member / _other / _unknown (sessions)
+  session_profile:
+    table: marts.fct_committee_session_profile
+    key: committee_session_id
+    columns: committee_id, committee_name, knesset_num, start_date, duration_min, n_items,
+      n_bill_items, n_topic_items, has_protocol, words, n_speakers, n_members_present, n_guests,
+      chair_person_id, chair_name, chair_kind, chair_word_share, official_chair_id, chair_faction
+    notes:
+      - Protocol columns (words … chair) are null without a protocol; chair_kind is then unknown.
   session_item:
     table: marts.fct_session_item
     key: session_item_key
@@ -200,6 +221,18 @@ metrics:
       item_type: {expr: "coalesce(t.item_type_desc, si.item_type_id::text)", key: si.item_type_id,
                   join: left join marts.dim_item_type t on t.item_type_id = si.item_type_id}
       item: si.item_name
+  chaired_sessions:
+    describe: Committee sessions by who chaired them (official chair, member, substitute member, other MK, unknown)
+    from: marts.fct_committee_session_profile sp
+    value: count(*)
+    date: sp.start_date
+    dims:
+      knesset: sp.knesset_num
+      committee: {expr: sp.committee_name, key: sp.committee_id}
+      chair_kind: sp.chair_kind
+      chair: {expr: sp.chair_name, key: sp.chair_person_id}
+      chair_faction: sp.chair_faction
+      type: sp.type_desc
   words_spoken:
     describe: Words spoken in protocols (a proxy for time; no timestamps exist)
     from: text.section_speakers sp join text.sections s using (doc_id, ord) join text.documents d using (doc_id)
@@ -232,8 +265,14 @@ routes:
     use: analyst → `metric` (sql_query only when no metric fits)
   - ask: how a bill was voted (totals, by faction); which vote was the final one
     use: analyst → `bill_votes`
-  - ask: a breakdown of what a committee deals with (its topics, agenda, פילוח נושאים)
-    use: analyst → `agenda_breakdown`, then group the items into themes and `compute` each theme's share
+  - ask: a breakdown of what a committee deals with (פילוח נושאים)
+    use: analyst → `agenda_breakdown`, themes with computed shares
+  - ask: which / how many committees dealt with a subject
+    use: analyst → `agenda_items` by committee, `item_like`; researcher → `facets` by committee
+  - ask: who chaired sessions (official chair or substitute), and did those sessions differ
+    use: analyst → `chaired_sessions` by chair_kind; `compare_sessions`
+  - ask: a committee's metadata (chairs, members, sessions, hours, bills)
+    use: analyst → marts.fct_committee_profile
   - ask: who held a role (committee chair, minister) and when
     use: analyst → sql_query on marts.fct_person_position
   - ask: what was said, by whom, about what

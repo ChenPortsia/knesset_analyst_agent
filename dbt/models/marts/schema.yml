@@ -482,3 +482,125 @@ models:
         description: "Recommended committee. | הוועדה המומלצת."
       - name: leading_agenda_id
         description: "Leading motion when merged. | ההצעה המובילה."
+
+  - name: fct_committee_session_profile
+    description: "Committee sessions with length, agenda by type, protocol words, attendance and who chaired (official chair, member, substitute member, other). | ישיבות ועדה עם משך, סדר יום, מילים, נוכחות ומי ניהל."
+    columns:
+      - name: committee_session_id
+        description: "Committee session id. | מזהה ישיבה."
+        data_tests: [unique, not_null]
+      - name: committee_id
+        description: "Committee id. | מזהה ועדה."
+      - name: committee_name
+        description: "Committee name. | שם הוועדה."
+      - name: knesset_num
+        description: "Knesset number. | מספר הכנסת."
+      - name: start_date
+        description: "Session start (Israel time). | תחילת הישיבה."
+      - name: type_desc
+        description: "Session type (open, closed …). | סוג הישיבה."
+      - name: status_desc
+        description: "Session status. | סטטוס הישיבה."
+      - name: duration_min
+        description: "Minutes from start to finish (null when missing or implausible). | משך בדקות."
+      - name: n_items
+        description: "Agenda items. | פריטים בסדר היום."
+      - name: n_bill_items
+        description: "Bill items. | הצעות חוק בסדר היום."
+      - name: n_query_items
+        description: "Query items. | שאילתות בסדר היום."
+      - name: n_motion_items
+        description: "Motion-for-the-agenda items. | הצעות לסדר בסדר היום."
+      - name: n_topic_items
+        description: "General subjects (item type 11). | נושאים כלליים לדיון."
+      - name: has_protocol
+        description: "A protocol was extracted. | יש פרוטוקול."
+      - name: words
+        description: "Words spoken in the protocol. | מילים בפרוטוקול."
+      - name: n_speakers
+        description: "Distinct speakers. | מספר דוברים."
+      - name: n_members_present
+        description: "Members in the attendance list (headings חברי …). | חברי ועדה/כנסת נוכחים."
+      - name: n_guests
+        description: "Invited guests in the attendance list (מוזמנים). | מוזמנים."
+      - name: chair_person_id
+        description: "Who chaired (the protocol's יור tag with most words). | מי ניהל את הישיבה."
+      - name: chair_name
+        description: "Chair's name. | שם מנהל הישיבה."
+      - name: chair_titled_acting
+        description: "The chair is titled מ\"מ היו\"ר in the protocol. | מסומן כממלא מקום."
+      - name: n_chair_names
+        description: "Distinct names tagged as chair (a handover when above 1). | מספר מנהלי ישיבה."
+      - name: chair_word_share
+        description: "Chair's share of the session's words. | חלק המילים של מנהל הישיבה."
+      - name: chair_kind
+        description: "official / member / substitute_member / other / unknown: the chair's committee position on the day. | סוג מנהל הישיבה."
+      - name: official_chair_id
+        description: "The committee's official chair (יו\"ר ועדה) on that date. | יו\"ר הוועדה הרשמי באותו יום."
+      - name: chair_faction
+        description: "Chair's faction on that date. | סיעת מנהל הישיבה."
+
+  - name: fct_committee_profile
+    description: "Committee metadata per Knesset: chairs, members, sessions, hours, agenda, bills, and how sessions were chaired. | מטא-דאטה של ועדה בכל כנסת."
+    columns:
+      - name: committee_id
+        description: "Committee id. | מזהה ועדה."
+        data_tests: [unique, not_null]
+      - name: committee_name
+        description: "Committee name. | שם הוועדה."
+      - name: knesset_num
+        description: "Knesset number. | מספר הכנסת."
+      - name: category_desc
+        description: "Committee category. | קטגוריה."
+      - name: committee_type_desc
+        description: "Committee type. | סוג הוועדה."
+      - name: parent_committee_id
+        description: "Parent committee (sub-committees). | ועדת האם."
+      - name: start_date
+        description: "Committee start. | תחילה."
+      - name: finish_date
+        description: "Committee end. | סיום."
+      - name: chairs
+        description: "Official chairs (יו\"ר ועדה) in this Knesset. | יושבי הראש."
+      - name: members
+        description: "Distinct members. | חברי ועדה."
+      - name: substitute_members
+        description: "Distinct substitute members (מ\"מ חבר ועדה). | ממלאי מקום."
+      - name: sessions
+        description: "Sessions. | ישיבות."
+      - name: sessions_with_protocol
+        description: "Sessions with an extracted protocol. | ישיבות עם פרוטוקול."
+      - name: first_session
+        description: "First session. | ישיבה ראשונה."
+      - name: last_session
+        description: "Last session. | ישיבה אחרונה."
+      - name: hours
+        description: "Hours of sessions (where start and finish are known). | שעות ישיבה."
+      - name: median_duration_min
+        description: "Median session length in minutes. | חציון משך ישיבה."
+      - name: agenda_items
+        description: "Agenda appearances. | פריטי סדר יום."
+      - name: bill_items
+        description: "Bill appearances. | הצעות חוק בסדר היום."
+      - name: query_items
+        description: "Query appearances. | שאילתות."
+      - name: motion_items
+        description: "Motion appearances. | הצעות לסדר."
+      - name: topic_items
+        description: "General subject appearances. | נושאים כלליים."
+      - name: words
+        description: "Words spoken in its protocols. | מילים."
+      - name: bills_prepared
+        description: "Bills it prepared (fct_bill.committee_id). | הצעות חוק שהכינה."
+      - name: bills_passed
+        description: "Of those, passed. | מהן עברו."
+      - name: chaired_official
+        description: "Sessions chaired by the official chair. | בניהול היו\"ר."
+      - name: chaired_member
+        description: "Sessions chaired by a committee member. | בניהול חבר ועדה."
+      - name: chaired_substitute_member
+        description: "Sessions chaired by a substitute member. | בניהול ממלא מקום."
+      - name: chaired_other
+        description: "Sessions chaired by an MK not on the committee. | בניהול ח\"כ אחר."
+      - name: chaired_unknown
+        description: "Sessions without a protocol or chair tag. | לא ידוע."

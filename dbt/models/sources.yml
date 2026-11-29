@@ -45,3 +45,14 @@ sources:
         description: "Item types used by session items. | טבלת עזר — סוגי הפריטים בשירות (הצעת חוק, שאילתה, הצעה לסדר וכו')."
       - name: kns_govministry
         description: "Government ministries. | משרדי הממשלה — טבלת עזר לשיוך שאילתות, חוקים וחקיקת משנה."
+
+  - name: text
+    schema: text
+    description: "Protocol text and its structure, filled by `knesset registry`, `extract` and `structure` (Python). Marts built on them lag by one run when dbt runs before `structure`."
+    tables:
+      - name: documents
+        description: "Document registry: one row per file (protocol, background material, bill …)."
+      - name: section_speakers
+        description: "Words and turns per speaker per protocol section; role is the protocol tag (יור = chairing)."
+      - name: participants
+        description: "Attendance lists at the top of committee protocols (heading, name, role, organization)."

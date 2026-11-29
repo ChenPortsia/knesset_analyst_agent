@@ -457,6 +457,17 @@
 - Eval: 3 new questions (29): the Finance breakdown (Hebrew), the Finance agenda by item type (SQL truth), the Economic Affairs breakdown (English).
 - Tests: 148.
 
+**Committee metadata (29 Nov 2026, the user: "those questions should be in the committee metadata")** — "how many committees dealt with X", "in how many sessions did the official chair or a substitute run the committee, and did those differ".
+- Checked on the Mac first: 9,240 Knesset-25 committee protocols tag a chair (`<< יור >>`), 9,237 resolved to a person; "מ"מ היו"ר" titles are rare (~10), and positions have `יו"ר ועדה`, `חבר/ת ועדה`, `מ"מ חבר ועדה` (no substitute chair). So the kind of chair comes from the chairing person's committee position on the session date.
+- dbt (new source `text`: documents, section_speakers, participants):
+  - `fct_committee_session_profile`, one row per session: length (minutes from start to finish), agenda by item type, protocol words and speakers, members present and guests, the chair (most words under the יור tag), their share of words, `chair_kind` (official / member / substitute_member / other / unknown), the official chair that day, the chair's faction.
+  - `fct_committee_profile`, one row per committee per Knesset: type, chairs, members, substitute members, sessions, hours, median length, agenda by type, bills prepared and passed, sessions by kind of chair.
+  - These marts read the text tables, so after new protocols they are current once `dbt build` runs after `structure` (Phase 11 orders the daily steps).
+- Semantic layer: metric `chaired_sessions` (by chair_kind, committee, chair, chair_faction, type, month); `<dimension>_like` text filters on any metric (`{"item_like": ["יוקר המחיה"]}` → committees that had a subject on their agenda); entities, glossary and routes for both; the briefs stay under their size caps.
+- Tool `compare_sessions(by, committee, knesset, dates)`: sessions, median and mean of 9 session features per group (default chair_kind; also within committees), with SQL evidence. The analyst is told to compare within committees first, give group sizes, report differences with `compute`, call them correlations and say how many sessions are unknown.
+- Eval: 3 more questions (32): committees with the cost of living on the agenda (SQL), sessions chaired by the official chair (SQL), whether substitute-chaired sessions differed (text).
+- Tests: 150.
+
 **Open**
 - To do on the Mac: real questions in the UI, two users with separate histories, notebook 09 with Phoenix.
 - Element contents (side panels, tables) are not stored without a Chainlit storage client; a resumed thread keeps the answer with its source list and steps, not the panels.

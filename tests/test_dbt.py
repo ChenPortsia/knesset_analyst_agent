@@ -17,7 +17,11 @@ ROWS: dict[str, list[dict]] = {
         {"Id": 1, "FirstName": f"{RLM}י{NIQQUD}שראל ", "LastName": "כהן", "GenderDesc": "זכר"},
         {"Id": 2, "FirstName": "שרה", "LastName": "לוי", "GenderDesc": "נקבה"},
     ],
-    "kns_position": [{"Id": 54, "Description": "חבר הכנסת"}],
+    "kns_position": [
+        {"Id": 54, "Description": "חבר הכנסת"},
+        {"Id": 41, "Description": 'יו"ר ועדה'},
+        {"Id": 42, "Description": "חבר ועדה"},
+    ],
     "kns_persontoposition": [
         {
             "Id": 10,
@@ -52,13 +56,39 @@ ROWS: dict[str, list[dict]] = {
             "GovMinistryID": 5,
             "StartDate": "2021-06-13T00:00:00+03:00",
         },
+        # committee 7: person 1 chairs it, person 2 is a member
+        {
+            "Id": 14,
+            "PersonID": 1,
+            "PositionID": 41,
+            "KnessetNum": 25,
+            "CommitteeID": 7,
+            "StartDate": "2022-07-01T00:00:00+03:00",
+        },
+        {
+            "Id": 15,
+            "PersonID": 2,
+            "PositionID": 42,
+            "KnessetNum": 25,
+            "CommitteeID": 7,
+            "StartDate": "2022-07-01T00:00:00+03:00",
+        },
     ],
     "kns_faction": [
         {"Id": 100, "Name": "סיעה א", "KnessetNum": 25},
         {"Id": 101, "Name": "סיעה ב", "KnessetNum": 25},
     ],
     "kns_committee": [{"Id": 7, "Name": "ועדת הכספים", "KnessetNum": 25}],
-    "kns_committeesession": [{"Id": 500, "CommitteeID": 7, "KnessetNum": 25}],
+    "kns_committeesession": [
+        {
+            "Id": 500,
+            "CommitteeID": 7,
+            "KnessetNum": 25,
+            "StartDate": "2023-01-02T10:00:00+02:00",
+            "FinishDate": "2023-01-02T11:30:00+02:00",
+        },
+        {"Id": 501, "CommitteeID": 7, "KnessetNum": 25, "StartDate": "2023-01-09T10:00:00+02:00"},
+    ],
     "kns_cmtsessionitem": [{"Id": 1, "CommitteeSessionID": 500, "ItemID": 9000, "ItemTypeID": 2}],
     "kns_plenumsession": [{"Id": 600, "KnessetNum": 25}],
     "kns_plmsessionitem": [{"Id": 1, "PlenumSessionID": 600, "ItemID": 9000, "ItemTypeID": 2}],
@@ -156,6 +186,29 @@ def load_raw() -> None:
                 )
 
 
+def load_text() -> None:
+    """Protocols of sessions 500 (chaired by the official chair) and 501 (by a member)."""
+    with connect() as conn:
+        for sid, chair, other in ((500, 1, 2), (501, 2, 1)):
+            doc = f"committee_session:{sid}"
+            conn.execute(
+                """insert into text.documents (doc_id, source_table, parent_type, parent_id,
+                       committee_id, group_type, url, status)
+                   values (%s, 'x', 'committee_session', %s, 7, 'פרוטוקול ועדה', 'u', 'done')""",
+                (doc, sid),
+            )
+            conn.execute("insert into text.sections values (%s, 0, null, null, null, null, 200, 4)",
+                         (doc,))  # fmt: skip
+            conn.execute(
+                """insert into text.section_speakers values
+                       (%s, 0, 'היו"ר א', 'יור', %s, 50, 2), (%s, 0, 'ב', 'דובר', %s, 150, 2)""",
+                (doc, chair, doc, other),
+            )
+        conn.execute("""insert into text.participants values
+            ('committee_session:500', 0, 'א', 'חברי הוועדה', null, null, 1),
+            ('committee_session:500', 1, 'ג', 'מוזמנים', 'משרד האוצר', 'משרד האוצר', null)""")
+
+
 def q(sql: str) -> list[tuple]:
     with connect() as conn:
         return conn.execute(sql).fetchall()
@@ -164,6 +217,7 @@ def q(sql: str) -> list[tuple]:
 def test_dbt_build(db, monkeypatch):
     monkeypatch.setattr(tracing, "setup", lambda: None)
     load_raw()
+    load_text()
     result = CliRunner().invoke(app, ["dbt", "build"])
     assert result.exit_code == 0, result.output
 
@@ -192,6 +246,17 @@ def test_dbt_build(db, monkeypatch):
     assert knessets == [25]
     assert q("select bill_name, is_passed, initiator_ids, joiner_ids from marts.fct_bill") == [
         ('חוק ה"בדיקה"', True, [1], [2])
+    ]
+    # Committee metadata: who chaired each session, against their position that day.
+    assert q("""select committee_session_id, duration_min, n_bill_items, words, chair_kind,
+                       chair_word_share::float, official_chair_id, n_members_present, n_guests
+                from marts.fct_committee_session_profile order by 1""") == [
+        (500, 90, 1, 200, "official", 0.25, 1, 1, 1),
+        (501, None, 0, 200, "member", 0.25, 1, None, None),
+    ]
+    assert q("""select sessions, hours::float, members, chairs, chaired_official, chaired_member,
+                       bill_items from marts.fct_committee_profile""") == [
+        (2, 1.5, 1, "ישראל כהן", 1, 1, 1)
     ]
     assert q("select session_item_key from marts.fct_session_item order by 1") == [
         ("c:1",),
