@@ -19,6 +19,7 @@ The full plan is in `PLAN.md`. Status per phase is in `PROGRESS.md`.
 ## Commands
 
 - `make up` — start db, phoenix, app, ui, scheduler (creates `.env` from `.env.example` if missing)
+- `make refresh` — the incremental refresh in one command (`uv run --extra embed knesset daily [--skip ner,embed]`): sync → dbt → registry → extract → chunk → embed, links, structure, ner → dbt committee profiles; native on the Mac (Israeli IP, GPU); extract runs in the app container when LibreOffice is not installed natively; a failed step blocks only the steps that need it; summary at the end
 - `make status` — `knesset status` inside the app container; `uv run knesset status` runs it natively
 - `make migrate` — apply new `sql/NNN_*.sql` (also run by `status` and `sync`)
 - `make sync` / `sync-full` / `sync-deletes` / `fixtures` — OData load; needs an Israeli IP, so run natively on the Mac

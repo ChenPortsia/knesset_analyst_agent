@@ -105,6 +105,28 @@ def sync_cmd(
 FIXTURE_SETS = ["KNS_Person", "KNS_ItemType", "KNS_DocumentQuerie", "V_Lobbyists"]
 
 
+@app.command()
+def daily(
+    skip: str = typer.Option("", help="Steps to skip, e.g. ner,embed"),
+) -> None:
+    """The incremental refresh in one command: sync → dbt → registry → extract → chunk → embed,
+    links, structure, ner → dbt (committee profiles). Only new data is handled; a failed step
+    skips the steps that need it. Run natively: `uv run --extra embed knesset daily`."""
+    from knesset import daily as refresh
+
+    names = {s.strip() for s in skip.split(",") if s.strip()}
+    if unknown := names - {name for name, *_ in refresh.STEPS}:
+        typer.echo(f"ERR  unknown steps {sorted(unknown)}", err=True)
+        raise typer.Exit(2)
+    with log.run("daily", skip=sorted(names)):
+        rows = refresh.run(names)
+    typer.echo("\nstep          status    seconds  note")
+    for r in rows:
+        typer.echo(f"{r['step']:13} {r['status']:9} {r['seconds']:7}  {r['note']}")
+    if any(r["status"] in ("failed", "blocked") for r in rows):
+        raise typer.Exit(1)
+
+
 @app.command("record-fixtures")
 def record_fixtures(out: Path = Path("tests/fixtures/live")) -> None:
     """Save a few real API responses for offline tests (needs an Israeli IP)."""

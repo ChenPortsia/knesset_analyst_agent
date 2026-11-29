@@ -468,6 +468,8 @@
 - Eval: 3 more questions (32): committees with the cost of living on the agenda (SQL), sessions chaired by the official chair (SQL), whether substitute-chaired sessions differed (text).
 - Tests: 150.
 
+**One command for the incremental refresh (29 Nov 2026, the user)** — `knesset daily` / `make refresh`, the core of Phase 11 brought forward: the ten steps in order (sync, dbt, registry, extract, chunk, embed, links, structure, ner, dbt for the committee profiles), each as its own `knesset` process; a failed step blocks only the steps that need it; `--skip`; a summary table and exit 1 when something failed; one `ops.runs` row for the whole run (each step still records its own). Extract runs in the app container when LibreOffice is not found natively. Tests: 155. Phase 11 still adds the schedule (scheduler container) and alerts.
+
 **Open**
 - To do on the Mac: real questions in the UI, two users with separate histories, notebook 09 with Phoenix.
 - Element contents (side panels, tables) are not stored without a Chainlit storage client; a resumed thread keeps the answer with its source list and steps, not the panels.
