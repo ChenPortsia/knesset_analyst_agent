@@ -37,7 +37,6 @@ QUESTIONS = [
 ]
 
 # %%
-import asyncio
 import os
 import time
 
@@ -97,7 +96,8 @@ async def raw_call(agent: str, task: dict) -> tuple[list[str], dict]:
         return updates, result
 
 
-updates, result = asyncio.run(raw_call("analyst", {
+# Jupyter already runs an event loop: run_sync runs the call in its own thread
+updates, result = a2a.run_sync(lambda: raw_call("analyst", {
     "task_id": "nb08", "agent": "analyst",
     "instruction": "How many bills passed in Knesset 25? One number, with the SQL."}))  # fmt: skip
 spent += result["usage"]["cost_usd"]
