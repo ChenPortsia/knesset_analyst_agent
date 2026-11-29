@@ -306,6 +306,13 @@ def test_answers_follow_the_question_language(data):  # noqa: F811
     assert "Write the answer and the caveats in English." in writer[0]
 
 
+def test_cited_sources_are_renumbered_from_1():
+    sources = [{"n": n, "type": "sql", "ref": f"q{n}"} for n in (1, 2, 3, 4)]
+    answer, kept = graph.renumber("A [2]; B [4][2]; year [2025].", sources)
+    assert answer == "A [1]; B [2][1]; year [2025]."  # not a source number: left alone
+    assert [(s["n"], s["ref"]) for s in kept] == [(1, "q2"), (2, "q4")]
+
+
 def test_numbers_check_reads_sql_calc_and_passages():
     calc = {"type": "calc", "ref": "100 * 1 / 8 = 12.5"}
     chunk = {"type": "chunk", "ref": "7"}

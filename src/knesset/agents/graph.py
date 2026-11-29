@@ -493,6 +493,16 @@ def revise(state: State, runtime: Runtime[Context]) -> State:
     return {"draft": result.model_dump(), "revised": True}
 
 
+def renumber(answer: str, sources: list[dict]) -> tuple[str, list[dict]]:
+    """Keep only the sources the answer cites, numbered 1…k in their order, and rewrite the
+    answer's citations to match ([2][5] → [1][2])."""
+    cited = {int(n) for n in re.findall(r"\[(\d+)\]", answer)}
+    kept = [s for s in sources if s["n"] in cited]
+    new = {s["n"]: i + 1 for i, s in enumerate(kept)}
+    answer = re.sub(r"\[(\d+)\]", lambda m: f"[{new.get(int(m[1]), m[1])}]", answer)
+    return answer, [s | {"n": new[s["n"]]} for s in kept]
+
+
 def finish(state: State, runtime: Runtime[Context]) -> State:
     sources = state.get("sources") or sources_of(state.get("results") or [])
     if state.get("draft"):
@@ -508,8 +518,7 @@ def finish(state: State, runtime: Runtime[Context]) -> State:
         notes.append(f"Stopped early: {state['limit']}.")
     if notes:
         answer += "\n\n" + "\n".join(f"⚠ {n}" for n in notes)
-    cited = {int(n) for n in re.findall(r"\[(\d+)\]", answer)}
-    sources = [s for s in sources if s["n"] in cited]  # only what the answer cites
+    answer, sources = renumber(answer, sources)
     turn = {"question": state["question"], "answer": answer}
     return {"answer": answer, "sources": sources, "conversation": [turn]}
 

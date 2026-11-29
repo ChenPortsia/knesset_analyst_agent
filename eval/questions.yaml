@@ -216,5 +216,5 @@
     differ from those the official chair ran (length, agenda, attendance)?
   expect:
     - [official, הרשמי]
-    - [minute, דקות]
+    - [minute, " min", דקות, דק']
     - [median, חציון, average, ממוצע, mean]

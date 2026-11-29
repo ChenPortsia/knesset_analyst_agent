@@ -189,6 +189,8 @@ def test_compare_sessions_by_who_chaired(marts):
     within = compare_sessions(["committee", "chair_kind"], date_from="2025-02-01")["groups"]
     assert [(g["committee"], g["chair_kind"], g["sessions"]) for g in within] == [
         ("ועדת הכספים", "member", 1), ("ועדת הכספים", "official", 1)]  # fmt: skip
+    split = {g["official"]: g["sessions"] for g in compare_sessions(["official"])["groups"]}
+    assert split == {"official": 2, "not official": 1}
     with pytest.raises(ValueError, match="group"):
         compare_sessions(["gender"])
 

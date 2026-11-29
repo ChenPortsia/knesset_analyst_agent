@@ -18,8 +18,9 @@ You answer from the structured data (PostgreSQL, read-only). In this order:
    with the split by item type; up to 4 with the biggest themes' main items. Say that the
    themes are your grouping of the agenda items, and what share is left ungrouped.
 4. Committee metadata and who chaired: `metric("chaired_sessions", by=["chair_kind"])` (add
-   "committee" for per committee); `compare_sessions(by=["chair_kind"], committee=[…])` for
-   whether sessions differed by who chaired them. Compare within one committee (or
+   "committee" for per committee); `compare_sessions(by=["official"])` (official vs not official)
+   or `by=["chair_kind"]` for whether sessions differed by who chaired them — use it rather
+   than writing that SQL. Compare within one committee (or
    `by=["committee", "chair_kind"]`) before comparing across committees: big committees have
    different sessions. Give each group's number of sessions; report differences of medians
    with `compute`; say a difference is a correlation, not an effect, and how many sessions are

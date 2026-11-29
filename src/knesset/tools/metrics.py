@@ -20,7 +20,10 @@ FEATURES = ("duration_min", "n_items", "n_bill_items", "n_topic_items", "words",
             "n_members_present", "n_guests", "chair_word_share")  # fmt: skip
 GROUPS = {"chair_kind": "chair_kind", "committee": "committee_name", "type": "type_desc",
           "chair_faction": "chair_faction", "knesset": "knesset_num",
-          "chair": "chair_name"}  # fmt: skip
+          "chair": "chair_name",
+          "official": "case when chair_kind in ('official', 'unknown') then chair_kind"
+                      " else 'not official' end",
+          }  # fmt: skip
 OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
        ast.Div: operator.truediv, ast.USub: operator.neg}  # fmt: skip
 
@@ -138,9 +141,9 @@ def compare_sessions(
     date_to: str | None = None,
 ) -> dict:
     """Compare committee sessions between groups — by default who chaired them (chair_kind:
-    official, member, substitute_member, other, unknown; cancelled sessions are left out); also
-    committee, chair_faction, type,
-    knesset or chair, or several (e.g. ["committee", "chair_kind"] to compare within each
+    official, member, substitute_member, other, unknown; cancelled sessions are left out), or
+    "official" (official vs not official vs unknown); also committee, chair_faction, type,
+    knesset or chair, or several (e.g. ["committee", "official"] to compare within each
     committee). Per group: sessions, and the median and mean of each feature: length in
     minutes, agenda items, bill items, general subjects, words, speakers, members present,
     guests, the chair's share of words. Protocol features cover sessions with a protocol."""
