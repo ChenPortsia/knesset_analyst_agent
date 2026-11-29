@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     postgres_password: str = "change-me-postgres"
     etl_password: str = "change-me-etl"
     agent_ro_password: str = "change-me-agent"
+    ui_app_password: str = "change-me-ui"
 
     phoenix_url: str = "http://localhost:6006"
     # Langfuse Cloud receives the same traces when both keys are set (never logged)
@@ -50,6 +51,12 @@ class Settings(BaseSettings):
     agent_max_steps: int = 12  # agent turns per question: an orchestrator step or a specialist task
     agent_timeout_s: float = 150.0
 
+    # UI (Phase 9): defaults for new users and the admin's monthly alert (Chainlit itself reads
+    # CHAINLIT_AUTH_SECRET from .env)
+    ui_daily_questions: int = 20
+    ui_monthly_budget_usd: float = 5.0
+    ui_alert_monthly_usd: float = 30.0  # all users together
+
     soffice: str = "soffice"  # LibreOffice binary (in the app image; on macOS the .app path)
     soffice_workers: int = 4
 
@@ -60,7 +67,9 @@ class Settings(BaseSettings):
     device: str = "auto"
 
     def dsn(self, user: str = "etl") -> str:
-        password = self.etl_password if user == "etl" else self.agent_ro_password
+        password = {"etl": self.etl_password, "ui_app": self.ui_app_password}.get(
+            user, self.agent_ro_password
+        )
         return f"postgresql://{user}:{password}@{self.db_host}:{self.db_port}/{self.db_name}"
 
     @property

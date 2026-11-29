@@ -560,3 +560,65 @@ def dbt(ctx: typer.Context) -> None:
         )
     if not result.success:
         raise typer.Exit(1)
+
+
+user_app = typer.Typer(no_args_is_help=True, help="UI users (Phase 9): add, disable, limits.")
+app.add_typer(user_app, name="user")
+
+
+@user_app.command("add")
+def user_add(
+    email: str,
+    name: str = typer.Option(..., help="Display name"),
+    role: str = typer.Option("member", help="member or admin"),
+) -> None:
+    """Add a UI user; the password is asked for (hidden) and stored argon2-hashed."""
+    from knesset.ui import users
+
+    password = typer.prompt("password", hide_input=True, confirmation_prompt=True)
+    user_id = users.add(email, name, password, role)
+    s = settings()
+    typer.echo(f"user {user_id} added ({role}; {s.ui_daily_questions} questions a day, "
+               f"${s.ui_monthly_budget_usd:.2f} a month)")  # fmt: skip
+
+
+@user_app.command("disable")
+def user_disable(email: str, enable: bool = typer.Option(False, help="Enable again")) -> None:
+    """Disable (or enable) a UI user; their history is kept."""
+    from knesset.ui import users
+
+    if not users.update(email, active=enable):
+        typer.echo(f"ERR  no user {email}", err=True)
+        raise typer.Exit(1)
+    typer.echo(f"{email} {'enabled' if enable else 'disabled'}")
+
+
+@user_app.command("set-limit")
+def user_set_limit(
+    email: str,
+    daily: int = typer.Option(None, help="Questions per day"),
+    monthly_usd: float = typer.Option(None, help="Budget per month (USD)"),
+) -> None:
+    """Change a UI user's daily question cap and/or monthly budget."""
+    from knesset.ui import users
+
+    asked = {"daily_question_limit": daily, "monthly_budget_usd": monthly_usd}
+    fields = {k: v for k, v in asked.items() if v is not None}
+    if not fields:
+        typer.echo("ERR  give --daily and/or --monthly-usd", err=True)
+        raise typer.Exit(2)
+    if not users.update(email, **fields):
+        typer.echo(f"ERR  no user {email}", err=True)
+        raise typer.Exit(1)
+    typer.echo(f"{email}: {fields}")
+
+
+@user_app.command("list")
+def user_list() -> None:
+    """UI users with this month's questions and cost."""
+    from knesset.ui import users
+
+    for r in users.usage_report():
+        typer.echo(f"{r['email']:30} {r['role']:6} {'active' if r['active'] else 'disabled':8} "
+                   f"{r['questions']:4} q  ${r['cost_usd']:.3f} / ${r['monthly_budget_usd']}  "
+                   f"{r['daily_question_limit']}/day")  # fmt: skip

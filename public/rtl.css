@@ -1,0 +1,10 @@
+/* Hebrew and English per paragraph: each block takes the direction of its first strong letter
+   (messages, steps, source panels, thread titles, the input box). */
+.prose :is(div.leading-7, p, li, td, th, blockquote, h1, h2, h3, h4),
+.message-content :is(p, li, td, th),
+span.truncate,
+textarea {
+  unicode-bidi: plaintext;
+  text-align: start;
+}
+.prose :is(ul, ol) { padding-inline-start: 1.5em; }

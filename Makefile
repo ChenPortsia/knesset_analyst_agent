@@ -2,7 +2,7 @@ COMPOSE := docker compose
 export HOST_UID := $(shell id -u)
 export HOST_GID := $(shell id -g)
 
-.PHONY: a2a up down status migrate dbt registry extract chunk speakers links embed ner warm sync sync-full sync-deletes fixtures test lint fmt notebooks psql logs
+.PHONY: ui a2a up down status migrate dbt registry extract chunk speakers links embed ner warm sync sync-full sync-deletes fixtures test lint fmt notebooks psql logs
 
 .env:
 	cp .env.example .env
@@ -70,6 +70,9 @@ lint:
 fmt:
 	uv run ruff check --fix .
 	uv run ruff format .
+
+ui:  # the Chainlit UI natively (models on the local GPU); docker: the `ui` service
+	uv run --extra embed chainlit run src/knesset/ui/app.py --host 127.0.0.1 --port 8000
 
 a2a:  # the analyst and researcher as A2A services (docker; researcher on CPU)
 	$(COMPOSE) --profile a2a up -d --build agent-analyst agent-researcher

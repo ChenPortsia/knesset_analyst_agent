@@ -429,8 +429,32 @@
 - Tests: 138 (both fixes), run here against a local Postgres 16 + pgvector 0.8.
 
 **Open**
+- The 2025 budget law's votes on the Mac: titles never mark the third reading (the last votes are "סעיף 9", reservations…), and vote ids and times are not in the same order. Vote 43638 (dated 2025-03-24, 66–52) may be the whole-law vote; check its title before changing the rule. `bill_votes` now says the last vote is not marked.
 - Model overrides in `eval/configs.yaml` do not reach a remote agent: it uses its own `agents.yaml`.
 - The card's URL is the host-side one (`--public-url`), for an orchestrator running natively; an orchestrator inside docker would need the service names.
+
+## Phase 9 — UI (built; to try on the Mac)
+
+**Built**
+- `ui/app.py` (Chainlit 2.12): password login from `app.users`; the agents' steps stream as Chainlit steps in order (plan with each task's agent and `local`/`a2a`, each agent with its tool calls, findings and cost, verify, revise); the answer with its sources listed inline (kept in history) and as side panels; SQL result tables the answer cites (paged) with CSV download; Plotly charts from `make_chart`; clarifying questions asked back in the chat (`interrupt` → `AskUserMessage` → resume).
+- Sources: a cited chunk shows in bold between its neighbours (search's `expand`, ±1), with date, Knesset, type, committee and a link to the original document; SQL and calculations as code. Chainlit opens an answer's panels stacked in the side view, so each starts with its number.
+- Filters sidebar (chat settings): Knesset, committee (from the marts, per Knesset), date range, document type → the agents' `ui_filters` (search `Filters` names).
+- History: Chainlit's Postgres data layer on schema `app` (`sql/008_app.sql` creates its tables; `*_app.sql` migrations run as `ui_app`, the schema's owner). One LangGraph thread per Chainlit thread, so follow-ups keep the conversation (memory in Postgres).
+- Limits: the daily question cap and monthly budget are checked before each question, usage added after (`app.usage`); the admin alert (all users, a month, `UI_ALERT_MONTHLY_USD`) is a log warning (email/Telegram in Phase 11). `/admin` (admins only) shows usage per user and feedback with trace links.
+- Feedback: thumbs + comment → `app.feedback` with the rated answer's trace id (Chainlit rates the `on_message` run step; the answer under it carries the trace id).
+- Privacy: traces get `ui-<user number>`, never the email (the LangGraph Store also rejects "." in namespaces); the login page says questions are stored and traced; passwords argon2-hashed, typed at a hidden prompt.
+- RTL: `public/rtl.css` gives each paragraph the direction of its first strong letter (messages, steps, source panels, thread titles).
+- CLI: `knesset user add|disable|set-limit|list`. `make ui`; docker `ui` service (image with `EXTRAS=embed`, models on CPU), port 127.0.0.1:8000.
+- The question span now carries `cost_by_step` (JSON), so cost per agent can be read from Phoenix.
+- Notebook `09_usage` (free): users, questions and cost per user and day, cost per agent from UI traces, feedback with trace links.
+- Tests: 147 (9 new): argon2 login, daily cap and monthly budget, alert once, feedback upsert and trace lookup, the user CLI, chunk panel with neighbours, tables/charts/steps, the answer's elements, sidebar filters, two users with separate threads in Chainlit's data layer on our schema.
+- Checked here with a real Chainlit server and Playwright (no API calls: the tests' fake models and data): login and wrong password, `/admin`, a blocked question, Hebrew RTL, the filters panel, a full answer (steps in order with `analyst · local` / `researcher · a2a`, sources, table, CSV, cost line), feedback stored with its trace id. Bugs found and fixed that way: the email as LangGraph user id, `<sub>` shown as text, agent steps placed after the answer, feedback without its trace.
+
+**Open**
+- To do on the Mac: real questions in the UI, two users with separate histories, notebook 09 with Phoenix.
+- Element contents (side panels, tables) are not stored without a Chainlit storage client; a resumed thread keeps the answer with its source list and steps, not the panels.
+- With parallel agents, tool calls are shown only when one agent is running (the stream does not say which task a tool call belongs to); remote (A2A) agents show their result, not their tool calls.
+- The answer arrives whole (the writer returns structured JSON); steps stream.
 
 ## Changes to the plan
 

@@ -8,3 +8,7 @@ logs/
 notebooks/*.ipynb
 .ipynb_checkpoints/
 .DS_Store
+.files/
+.chainlit/translations/*
+!.chainlit/translations/en-US.json
+!.chainlit/translations/he-IL.json

@@ -64,9 +64,12 @@ services:
     <<: *app
     command: ["sleep", "infinity"]
 
-  ui:  # placeholder until Phase 9 (Chainlit)
+  ui:  # Chainlit (Phase 9); the image adds torch: search models run on CPU here
     <<: *app
-    command: ["python", "-m", "http.server", "8000", "--directory", "src/knesset/ui/placeholder"]
+    build: {context: ., args: {EXTRAS: embed}}
+    image: knesset-app-embed
+    command: ["chainlit", "run", "src/knesset/ui/app.py", "--headless", "--host", "0.0.0.0",
+              "--port", "8000"]
     ports:
       - "127.0.0.1:8000:8000"
 

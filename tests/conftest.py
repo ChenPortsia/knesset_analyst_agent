@@ -42,6 +42,7 @@ def db(monkeypatch):
         for schema in ("raw", "ops", "text", "marts"):
             conn.execute(f"create schema {schema} authorization etl")
         # as in sql/000_init.sql: agent_ro reads marts and text (tables created by etl)
+        conn.execute("create schema app authorization ui_app; grant usage on schema app to etl")
         conn.execute("grant usage on schema marts, text to agent_ro")
         conn.execute(
             "alter default privileges for role etl in schema marts, text"

@@ -8,3 +8,4 @@ logs
 notebooks/*.ipynb
 dbt/target
 dbt/logs
+.files

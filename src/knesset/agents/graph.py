@@ -633,6 +633,7 @@ def ask(
         span.set_attribute("verdict", (final.get("verdict") or {}).get("status", ""))
         span.set_attribute("cost_usd", ctx.budget.usage.cost_usd)
         span.set_attribute("steps", ctx.budget.steps)
+        span.set_attribute("cost_by_step", json.dumps(ctx.budget.by_step))  # usage by agent
         trace_id = format(span.get_span_context().trace_id, "032x")
     yield "done", {
         "answer": "" if paused else final.get("answer", ""),

@@ -90,6 +90,28 @@ flowchart LR
 
 The question stays one trace: the server runs the task under the caller's `traceparent`.
 
+## UI (Phase 9)
+
+Chainlit (`src/knesset/ui/app.py`) runs the same graph as `knesset ask`, one LangGraph thread
+per Chainlit thread (conversation memory in Postgres).
+
+```mermaid
+flowchart LR
+    U[Browser] -->|password login| C[Chainlit app]
+    C -->|limits, usage, feedback| A[(app.users / usage / feedback)]
+    C -->|threads, steps| H[(app: Chainlit history)]
+    C -->|ask: question, ui-&lt;id&gt;, thread, sidebar filters| G[Orchestrator graph]
+    G -->|steps: plan · agent · local/a2a · tools · verify| C
+    G -->|answer, sources, results, trace id| C
+    C -->|side panels: chunk ± neighbors, SQL · tables + CSV · charts| U
+```
+
+- Login: `app.users` with argon2 hashes (`knesset user add|disable|set-limit|list`); roles admin and member.
+- Before each question: the daily cap and the monthly budget (`app.usage`); after it, the usage is added. The admin's alert (all users, a month) is a log warning; `/admin` shows usage and feedback.
+- Feedback (thumbs and a comment) goes to `app.feedback` with the trace id of the rated answer.
+- Traces carry `ui-<user number>`, never the email.
+- Hebrew: `public/rtl.css` gives each paragraph the direction of its first letter.
+
 ## What runs where
 
 | Part | Technology |
@@ -105,6 +127,7 @@ The question stays one trace: the server runs the task under the caller's `trace
 | Text | Word protocols → chunks by speaker turn; sections and attendance lists from the markup |
 | Local models (Mac GPU) | bge-m3 (embeddings), bge-reranker-v2-m3 (reranking), DictaBERT-NER (entities) |
 | Observability | OpenTelemetry → **Phoenix** (local) and **Langfuse Cloud**; OpenInference traces every Claude call; structlog JSON logs |
+| UI | **Chainlit** 2.12 (`make ui`), its Postgres data layer on schema `app`; argon2 passwords |
 | Services (`docker-compose.yml`) | db, phoenix, app, ui, scheduler |
 | CLI | `knesset ask` (streams steps, asks back, `--thread` for follow-ups), `knesset traces`, `knesset search` |
 | Studio | `langgraph.json` → `uv run --with "langgraph-cli[inmem]" langgraph dev` opens the graph in LangGraph Studio |

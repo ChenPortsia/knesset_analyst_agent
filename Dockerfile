@@ -20,6 +20,7 @@ ARG EXTRAS=""
 COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project ${EXTRAS:+--extra $EXTRAS}
 COPY . .
-RUN uv sync --locked --no-dev ${EXTRAS:+--extra $EXTRAS}
+RUN uv sync --locked --no-dev ${EXTRAS:+--extra $EXTRAS} \
+    && mkdir -p .files && chmod 777 .files  # Chainlit's session files (the ui runs as the host user)
 
 CMD ["knesset", "status"]
