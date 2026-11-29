@@ -139,6 +139,7 @@ def compare_sessions(
     knesset: list[int] | None = None,
     date_from: str | None = None,
     date_to: str | None = None,
+    limit: int = 40,
 ) -> dict:
     """Compare committee sessions between groups — by default who chaired them (chair_kind:
     official, member, substitute_member, other, unknown; cancelled sessions are left out), or
@@ -146,7 +147,9 @@ def compare_sessions(
     knesset or chair, or several (e.g. ["committee", "official"] to compare within each
     committee). Per group: sessions, and the median and mean of each feature: length in
     minutes, agenda items, bill items, general subjects, words, speakers, members present,
-    guests, the chair's share of words. Protocol features cover sessions with a protocol."""
+    guests, the chair's share of words. Protocol features cover sessions with a protocol.
+    By committee, the committees with most sessions come first; `truncated` says rows were cut
+    (filter by committee rather than raising the limit)."""
     by = by or ["chair_kind"]
     if bad := [b for b in by if b not in GROUPS]:
         raise ValueError(f"cannot group by {bad}; groups: {sorted(GROUPS)}")
@@ -166,13 +169,18 @@ def compare_sessions(
     stats = [f"round(percentile_cont(0.5) within group (order by {f})::numeric, 2) as {f}_median, "
              f"round(avg({f})::numeric, 2) as {f}_mean" for f in FEATURES]  # fmt: skip
     keys = ", ".join(str(i + 1) for i in range(len(by)))
+    order = keys
+    if "committee" in by:  # biggest committees first
+        order = f"sum(count(*)) over (partition by {GROUPS['committee']}) desc, {keys}"
+    limit = min(max(limit, 1), 200)
     rows, sql = query(
         f"select {', '.join(groups)}, count(*) as sessions, {', '.join(stats)} "
         f"from marts.fct_committee_session_profile where {' and '.join(where)} "
-        f"group by {keys} order by {keys} limit 200",
+        f"group by {keys} order by {order} limit {limit + 1}",
         params,
     )
-    return {"by": by, "groups": rows, "evidence": [{"type": "sql", "ref": sql}]}
+    return {"by": by, "groups": rows[:limit], "truncated": len(rows) > limit,
+            "evidence": [{"type": "sql", "ref": sql}]}  # fmt: skip
 
 
 @tool
