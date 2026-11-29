@@ -141,6 +141,7 @@ class SpecialistExecutor(AgentExecutor):
             return
         task = AgentTask.model_validate(ints(data[0])).model_copy(update={"agent": self.agent})
         await updater.start_work(new_text_message(f"{self.agent} {task.task_id} started"))
+        print(f"task   {task.task_id}: {task.instruction[:90]}", flush=True)
         parent = extract(MessageToDict(context.message.metadata))  # the caller's traceparent
         s = settings()
         budget = Budget(task.max_cost_usd or s.agent_max_cost_usd, 1, s.agent_timeout_s)
@@ -157,6 +158,8 @@ class SpecialistExecutor(AgentExecutor):
         part = new_data_part(result.model_dump(mode="json"), media_type="application/json")
         await updater.add_artifact([part], name="AgentResult")
         await updater.complete(new_text_message(f"{self.agent} {task.task_id} done"))
+        status = result.error or f"{len(result.findings)} findings"
+        print(f"done   {task.task_id}: {status}, ${result.usage.cost_usd:.4f}", flush=True)
 
     async def cancel(self, context: RequestContext, event_queue: EventQueue) -> None:
         raise NotImplementedError("cancel is not supported")

@@ -408,6 +408,8 @@ def a2a_serve(
     tracing.instrument_llm()
     server = a2a.app(agent, url, getattr(s, f"agent_{agent}_token"))
     typer.echo(f"a2a    {agent} at {url} (card {url}{a2a.CARD_PATH})")
+    typer.echo("       serving: waiting for tasks, one line per task; Ctrl+C stops it. "
+               "Run `knesset ask` with AGENT_<NAME>_MODE=a2a in another terminal.")  # fmt: skip
     uvicorn.run(server, host=host, port=port or urlparse(url).port or 80, log_level="warning")
 
 
