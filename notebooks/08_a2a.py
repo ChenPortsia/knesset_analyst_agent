@@ -156,18 +156,24 @@ assert (runs.groupby("mode")["sources"].apply(lambda x: (x > 0).mean()) >= 0.8).
 
 # %% [markdown]
 # ## 4 · One trace across services
-# The orchestrator's `a2a.<agent>` span and the server's `agent.<agent>` span (another
-# process) share the question's trace id.
+# Where the orchestrator called a remote agent (`a2a.<agent>` span), that server's
+# `agent.<agent>` span (another process) must be in the same trace. Questions routed only to
+# local agents (summarizer, verifier) have no A2A call.
 
 # %%
 tracing.flush()
-a2a_runs = runs[runs["mode"] == "a2a"]
 stitched = []
-for trace_id in a2a_runs["trace_id"]:
+for question, trace_id in runs.loc[runs["mode"] == "a2a", ["question", "trace_id"]].values:
     names = tracing.span_names(trace_id)
-    stitched.append({"trace": tracing.trace_link(trace_id),
-                     "client": sorted(n for n in names if n.startswith("a2a.")),
-                     "server": sorted(n for n in names if n.startswith("agent."))})  # fmt: skip
+    remote = sorted(n.removeprefix("a2a.") for n in names if n.startswith("a2a."))
+    served = sorted(n.removeprefix("agent.") for n in names if n.startswith("agent."))
+    stitched.append({"question": question[:60], "remote calls": remote,
+                     "server spans": [a for a in served if a in remote],
+                     "trace": tracing.trace_link(trace_id)})  # fmt: skip
 stitched = pd.DataFrame(stitched)
-assert all(len(c) and len(sv) for c, sv in zip(stitched.client, stitched.server, strict=True))
+print(stitched.to_string())
+called = stitched[stitched["remote calls"].str.len() > 0]
+assert len(called), "no question called a remote agent"
+missing = called[called["remote calls"] != called["server spans"]]
+assert missing.empty, f"server spans missing from these traces:\n{missing.to_string()}"
 stitched
