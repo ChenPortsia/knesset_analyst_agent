@@ -479,7 +479,27 @@
 - With parallel agents, tool calls are shown only when one agent is running (the stream does not say which task a tool call belongs to); remote (A2A) agents show their result, not their tool calls.
 - The answer arrives whole (the writer returns structured JSON); steps stream.
 
+## Phase 10 — Evaluation (postponed)
+
+Skipped for now at the user's request (29 Nov 2026); the existing eval set (`eval/questions.yaml`, 32 questions, `knesset eval`) keeps working. Open decisions when it resumes: RAGAS or metrics computed in code; how the ~50-item gold set is drafted and reviewed.
+
+## Phase 11 — Daily refresh (built; two nightly runs to confirm)
+
+**Built**
+- `knesset daily` / `make refresh` (above): the steps in order, failures block only dependents, a summary, exit 1 and a failed `daily` run in `ops.runs` when a step did not finish.
+- The `scheduler` container (supercronic, `deploy/crontab`) runs `knesset daily` at 03:30 Israel time. Its image has the `embed` extra, so embed and NER run on CPU (the daily increment is small); LibreOffice is in the image, so extract runs there too. All services keep downloaded models in `./logs/hf` (`HF_HOME`).
+- Alerts (`alert.py`): Telegram and/or email (SMTP), whichever is set in `.env` (`ALERT_*`); sent when a nightly step did not finish (the summary table) and when the UI's monthly cost alert is passed. `knesset alert-test` checks the setup. A failed send is logged, never the token or password, and does not stop the run.
+- Notebook `11_ops` (free): nightly runs, each step's runs, failures and duration, the log tail of the last failed run, and whether the last week's held sessions are searchable (protocol → chunks → embeddings). Run headless here on the test database.
+- Tests: 159 (alerts with fake Telegram and SMTP, the failure alert and the failed run record).
+
+**Open**
+- To confirm on the Mac: two consecutive nightly runs succeed and new sessions are searchable the next morning (notebook 11).
+- A large backlog (e.g. after weeks without a refresh) embeds slowly on CPU: run `make refresh` natively on the GPU first.
+- Document summaries (PLAN step 7) are not built: a paid model call per document; enrichment tiers 2–3 became structure + NER (Phase 5 plan change).
+
 ## Changes to the plan
+
+- 29 Nov 2026, the user: Phase 10 (evaluation) postponed; Phase 11 next.
 
 - 24 Nov 2026, the user: the per-question agent timeout is 150 s (PLAN §7 said 90 s): text questions finished at 91–98 s in the first notebook-07 run.
 - 22 Nov 2026, the user: topic labeling paused; topics from markup and metadata, NER as the only model step (Phase 5 above).

@@ -49,12 +49,14 @@ def test_login_limits_and_usage(db, monkeypatch):
 def test_monthly_alert_warns_once(db, monkeypatch):
     monkeypatch.setenv("UI_ALERT_MONTHLY_USD", "0.05")
     settings.cache_clear()
-    warned = []
-    monkeypatch.setattr(users.log, "warning", lambda event, **kw: warned.append(event))
+    from knesset import alert
+
+    sent = []
+    monkeypatch.setattr(alert, "send", lambda subject, body: sent.append(subject) or [])
     uid = users.add("a@x.com", "A", "pw")
     for _ in range(3):
         users.record(uid, {"cost_usd": 0.03})
-    assert warned == ["ui_monthly_alert"]
+    assert sent == ["knesset UI: monthly cost alert"]  # once, when the total passes $0.05
 
 
 def test_feedback_keeps_the_trace_and_the_last_rating(db):

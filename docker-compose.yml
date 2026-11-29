@@ -10,6 +10,7 @@ x-app: &app
     DB_PORT: "5432"
     PHOENIX_URL: http://phoenix:6006
     TZ: Asia/Jerusalem  # supercronic schedules run in Israel time
+    HF_HOME: /app/logs/hf  # downloaded models (bge-m3, reranker, NER) survive restarts
   volumes:
     - ./logs:/app/logs
   depends_on:
@@ -73,8 +74,10 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
 
-  scheduler:
+  scheduler:  # `knesset daily` at 03:30 (deploy/crontab); embed and ner on CPU
     <<: *app
+    build: {context: ., args: {EXTRAS: embed}}
+    image: knesset-app-embed
     command: ["/usr/local/bin/supercronic", "deploy/crontab"]
 
   # Phase 8: specialists over A2A (`make a2a`). The card URL is the host-side one, for an

@@ -57,6 +57,16 @@ class Settings(BaseSettings):
     ui_monthly_budget_usd: float = 5.0
     ui_alert_monthly_usd: float = 30.0  # all users together
 
+    # Alerts to the admin (Phase 11): Telegram and/or email; .env only, never logged
+    alert_telegram_token: str = ""
+    alert_telegram_chat_id: str = ""
+    alert_smtp_host: str = ""
+    alert_smtp_port: int = 587
+    alert_smtp_user: str = ""
+    alert_smtp_password: str = ""
+    alert_email_from: str = ""
+    alert_email_to: str = ""
+
     soffice: str = "soffice"  # LibreOffice binary (in the app image; on macOS the .app path)
     soffice_workers: int = 4
 

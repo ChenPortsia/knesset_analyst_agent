@@ -118,12 +118,30 @@ def daily(
     if unknown := names - {name for name, *_ in refresh.STEPS}:
         typer.echo(f"ERR  unknown steps {sorted(unknown)}", err=True)
         raise typer.Exit(2)
-    with log.run("daily", skip=sorted(names)):
+    with log.run("daily", skip=sorted(names)):  # a step that did not finish fails this run
         rows = refresh.run(names)
-    typer.echo("\nstep          status    seconds  note")
-    for r in rows:
-        typer.echo(f"{r['step']:13} {r['status']:9} {r['seconds']:7}  {r['note']}")
-    if any(r["status"] in ("failed", "blocked") for r in rows):
+        typer.echo("\nstep          status    seconds  note")
+        for r in rows:
+            typer.echo(f"{r['step']:13} {r['status']:9} {r['seconds']:7}  {r['note']}")
+        bad = [r for r in rows if r["status"] in ("failed", "blocked")]
+        if bad:
+            from knesset import alert
+
+            table = "\n".join(f"{r['step']}: {r['status']} {r['note']}" for r in rows)
+            alert.send(f"knesset daily: {len(bad)} step(s) did not finish", table)
+            raise typer.Exit(1)
+
+
+@app.command("alert-test")
+def alert_test() -> None:
+    """Send a test alert to the configured channels (ALERT_* in .env)."""
+    from knesset import alert
+
+    sent = alert.send("knesset: test alert", "If you read this, alerts work.")
+    typer.echo(
+        f"sent to: {', '.join(sent)}" if sent else "ERR  no channel worked (ALERT_* in .env)"
+    )
+    if not sent:
         raise typer.Exit(1)
 
 

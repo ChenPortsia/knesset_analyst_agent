@@ -96,8 +96,12 @@ def record(user_id: int, usage: dict) -> None:
     )  # fmt: skip
     limit = settings().ui_alert_monthly_usd
     if before < limit <= before + usage.get("cost_usd", 0.0):
-        log.warning("ui_monthly_alert", month_usd=round(before + usage["cost_usd"], 2),
-                    alert_usd=limit)  # fmt: skip
+        month = round(before + usage["cost_usd"], 2)
+        log.warning("ui_monthly_alert", month_usd=month, alert_usd=limit)
+        from knesset import alert
+
+        body = f"This month's questions cost ${month:.2f}, past the ${limit:.0f} alert."
+        alert.send("knesset UI: monthly cost alert", body)
 
 
 def feedback(user_id: int | None, thread_id: str, message_id: str, trace_id: str | None,

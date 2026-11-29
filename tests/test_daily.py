@@ -57,6 +57,14 @@ def test_cli_prints_a_summary_and_fails_when_a_step_failed(db, monkeypatch):
     rows = [{"step": "sync", "status": "ok", "seconds": 1.0, "note": ""},
             {"step": "dbt", "status": "failed", "seconds": 2.0, "note": "exit 1"}]  # fmt: skip
     monkeypatch.setattr(daily, "run", lambda skip: rows)
+    from knesset import alert
+
+    sent = []
+    monkeypatch.setattr(alert, "send", lambda subject, body: sent.append((subject, body)) or [])
     out = CliRunner().invoke(app, ["daily", "--skip", "ner"])
     assert out.exit_code == 1 and "dbt           failed" in out.output
+    assert sent and "dbt: failed exit 1" in sent[0][1]  # the admin is alerted
+    from knesset.nb import runs
+
+    assert runs("daily").iloc[0]["status"] == "failed"  # recorded as a failed run
     assert CliRunner().invoke(app, ["daily", "--skip", "nope"]).exit_code == 2
