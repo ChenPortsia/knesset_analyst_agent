@@ -130,6 +130,10 @@ def run_mode(mode: str) -> list[dict]:
 
 
 runs = pd.DataFrame(run_mode("local") + run_mode("a2a"))
+saved = s.log_dir / "notebook08" / f"{time.strftime('%Y-%m-%d_%H%M')}.csv"
+saved.parent.mkdir(parents=True, exist_ok=True)
+runs.to_csv(saved, index=False)  # a failing check later never loses the paid runs
+print(f"runs saved to {saved}")
 os.environ["AGENT_ANALYST_MODE"] = os.environ["AGENT_RESEARCHER_MODE"] = "local"
 settings.cache_clear()
 both = runs.pivot(index="question", columns="mode", values=["cost", "seconds", "sources"])
@@ -165,8 +169,9 @@ tracing.flush()
 stitched = []
 for question, trace_id in runs.loc[runs["mode"] == "a2a", ["question", "trace_id"]].values:
     names = tracing.span_names(trace_id)
-    remote = sorted(n.removeprefix("a2a.") for n in names if n.startswith("a2a."))
-    served = sorted(n.removeprefix("agent.") for n in names if n.startswith("agent."))
+    # our spans only: the SDK traces its own internals as a2a.client… / a2a.server…
+    remote = sorted(a for a in a2a.AGENTS if f"a2a.{a}" in names)
+    served = sorted(a for a in a2a.AGENTS if f"agent.{a}" in names)
     stitched.append({"question": question[:60], "remote calls": remote,
                      "server spans": [a for a in served if a in remote],
                      "trace": tracing.trace_link(trace_id)})  # fmt: skip
