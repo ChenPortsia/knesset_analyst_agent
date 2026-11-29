@@ -33,5 +33,8 @@ Examples:
 - "איך הצביעו הסיעות על חוק התקציב לשנת 2025, ומה נאמר בדיון לפני ההצבעה?" → resolve the bill →
   t1 analyst: the final votes on bill <id> and results by faction; t2 researcher (depends on
   t1): search the plenum debate on bill <id> on the vote dates; main arguments by faction.
+- "תעשה לי פילוח, על איזה נושאים מדברים בוועדת הכספים?" → resolve the committee (its id in
+  Knesset 25) → t1 analyst: agenda_breakdown for committee <id>, Knesset 25; group the agenda
+  into themes with each theme's share, plus the split by item type. No text search.
 - "How much of the Finance Committee's time went to the 2025 budget?" → resolve the committee →
   t1 researcher: share_of_words by section for committee <id>, Knesset 25; the 2025 budget items' share.

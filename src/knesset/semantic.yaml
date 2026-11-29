@@ -26,6 +26,8 @@ glossary:
     means: spoken words, not minutes (protocols have no timestamps). Metric `words_spoken` / `share_of_words`.
   - terms: [ארגונים שהופיעו, מוזמנים, נוכחים, attended, organizations that appeared]
     means: the protocols' attendance lists (`text.participants`), not names mentioned in speech.
+  - terms: [פילוח, על מה מדברים, באילו נושאים עוסקת, נושאים בוועדה, agenda, breakdown, what does the committee deal with]
+    means: "a committee's agenda, aggregated: its agenda items by type and subject, with their share of appearances and of words. Not a text search. Tool `agenda_breakdown`."
   - terms: [כנסת ה-25, the 25th Knesset]
     means: "`knesset_num = 25` (Nov 2022 – ); the 26th is the next one."
 
@@ -186,6 +188,18 @@ metrics:
               join: left join marts.dim_person p on p.person_id = q.person_id}
       type: q.type_desc
       status: q.status_desc
+  agenda_items:
+    describe: Appearances of items on committee session agendas (one per session and item)
+    from: marts.fct_session_item si join marts.fct_committee_session s on s.committee_session_id = si.session_id
+    value: count(*)
+    where: si.session_type = 'committee'
+    date: s.start_date
+    dims:
+      knesset: s.knesset_num
+      committee: {expr: s.committee_name, key: s.committee_id}
+      item_type: {expr: "coalesce(t.item_type_desc, si.item_type_id::text)", key: si.item_type_id,
+                  join: left join marts.dim_item_type t on t.item_type_id = si.item_type_id}
+      item: si.item_name
   words_spoken:
     describe: Words spoken in protocols (a proxy for time; no timestamps exist)
     from: text.section_speakers sp join text.sections s using (doc_id, ord) join text.documents d using (doc_id)
@@ -218,6 +232,8 @@ routes:
     use: analyst → `metric` (sql_query only when no metric fits)
   - ask: how a bill was voted (totals, by faction); which vote was the final one
     use: analyst → `bill_votes`
+  - ask: a breakdown of what a committee deals with (its topics, agenda, פילוח נושאים)
+    use: analyst → `agenda_breakdown`, then group the items into themes and `compute` each theme's share
   - ask: who held a role (committee chair, minister) and when
     use: analyst → sql_query on marts.fct_person_position
   - ask: what was said, by whom, about what

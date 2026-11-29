@@ -9,7 +9,7 @@ from test_search import chunks, encode  # noqa: F401
 
 from knesset import semantic
 from knesset.db import connect
-from knesset.tools.metrics import bill_votes, compute, metric, top_participants
+from knesset.tools.metrics import agenda_breakdown, bill_votes, compute, metric, top_participants
 from knesset.tools.sql import sql_query
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,9 +28,18 @@ create table marts.fct_bill as select * from (values
      committee_id, initiator_ids);
 create table marts.fct_committee_session as select * from (values
     (1::bigint, 25, 7::bigint, 'ועדת הכספים'::text, 'פעילה'::text, 'פתוחה'::text,
-     '2025-01-05'::timestamp)) as t
+     '2025-01-05'::timestamp),
+    (2, 25, 7, 'ועדת הכספים', 'פעילה', 'פתוחה', '2025-02-05')) as t
     (committee_session_id, knesset_num, committee_id, committee_name, status_desc, type_desc,
      start_date);
+create table marts.dim_item_type as select * from (values
+    (2::bigint, 'הצעת חוק'::text), (11, 'נושא לדיון בוועדה')) as t (item_type_id, item_type_desc);
+create table marts.fct_session_item as select * from (values
+    ('c:1'::text, 'committee'::text, 1::bigint, 2::bigint, 900::bigint, 'חוק א'::text),
+    ('c:2', 'committee', 1, 11, 70, 'יוקר המחיה'),
+    ('c:3', 'committee', 2, 2, 900, 'חוק א'),
+    ('p:1', 'plenum', 50, 2, 900, 'חוק א')) as t
+    (session_item_key, session_type, session_id, item_type_id, item_id, item_name);
 create table marts.fct_plenum_session as
     select 50::bigint plenum_session_id, 25 knesset_num, '2025-03-24'::timestamp start_date;
 create table marts.fct_vote as select * from (values
@@ -123,6 +132,19 @@ def test_bill_votes_finds_the_final_vote(marts):
     unmarked = bill_votes(901)["final_vote"]  # no third-reading mark, last vote a section
     assert unmarked["vote_id"] == 5 and "does not mark" in unmarked["basis"]
     assert "סעיף 9" in unmarked["basis"]
+
+
+def test_agenda_breakdown_counts_a_committees_agenda(marts):
+    result = agenda_breakdown([7], [25])
+    assert result["totals"] == {"sessions": 2, "appearances": 3, "words": 30}  # plenum: not
+    assert result["by_type"] == [{"item_type": "הצעת חוק", "agenda_items": 2},
+                                 {"item_type": "נושא לדיון בוועדה", "agenda_items": 1}]  # fmt: skip
+    assert result["top_items"][0] == {"item": "חוק א", "agenda_items": 2}
+    assert result["words_by_section"] == [{"section": "חוק א", "words_spoken": 30}]
+    assert len(result["evidence"]) == 6
+    for e in result["evidence"]:  # every number re-runs from its cited SQL
+        sql_query(e["ref"])
+    assert agenda_breakdown([7], [25], date_from="2025-02-01")["totals"]["appearances"] == 1
 
 
 def test_top_participants_counts_sessions(marts):

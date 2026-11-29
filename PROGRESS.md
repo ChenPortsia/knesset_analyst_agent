@@ -450,6 +450,13 @@
 - Tests: 147 (9 new): argon2 login, daily cap and monthly budget, alert once, feedback upsert and trace lookup, the user CLI, chunk panel with neighbours, tables/charts/steps, the answer's elements, sidebar filters, two users with separate threads in Chainlit's data layer on our schema.
 - Checked here with a real Chainlit server and Playwright (no API calls: the tests' fake models and data): login and wrong password, `/admin`, a blocked question, Hebrew RTL, the filters panel, a full answer (steps in order with `analyst · local` / `researcher · a2a`, sources, table, CSV, cost line), feedback stored with its trace id. Bugs found and fixed that way: the email as LangGraph user id, `<sub>` shown as text, agent steps placed after the answer, feedback without its trace.
 
+**Committee topic breakdowns (29 Nov 2026, from a UI question)** — "תעשה לי פילוח, על איזה נושאים מדברים בוועדת הכספים?" got a few searched debates instead of a breakdown: nothing in the semantic layer covered "what a committee deals with".
+- Metric `agenda_items`: appearances on committee agendas (`fct_session_item` × `fct_committee_session`), by item type or item name, filtered by committee, Knesset and dates.
+- Tool `agenda_breakdown(committee, knesset, dates)` (analyst): totals (sessions, agenda appearances, words), the split by item type, the top items, and words per protocol section, each with its SQL. The analyst groups the items into themes and computes each theme's share with `compute`, so the code check confirms every number.
+- Glossary (פילוח / על מה מדברים / agenda / breakdown → the aggregated agenda, not a text search), a route, an analyst instruction and a planner example.
+- Eval: 3 new questions (29): the Finance breakdown (Hebrew), the Finance agenda by item type (SQL truth), the Economic Affairs breakdown (English).
+- Tests: 148.
+
 **Open**
 - To do on the Mac: real questions in the UI, two users with separate histories, notebook 09 with Phoenix.
 - Element contents (side panels, tables) are not stored without a Chainlit storage client; a resumed thread keeps the answer with its source list and steps, not the panels.

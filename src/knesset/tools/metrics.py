@@ -88,6 +88,43 @@ def bill_votes(bill_id: int) -> dict:
 
 
 @tool
+def agenda_breakdown(
+    committee: list[int],
+    knesset: list[int] | None = None,
+    date_from: str | None = None,
+    date_to: str | None = None,
+    limit: int = 150,
+) -> dict:
+    """What a committee deals with: totals (sessions, agenda appearances, words spoken), its
+    agenda appearances by item type (bill, query, general subject …), its top agenda items, and
+    the words spoken per protocol section. Committee ids from resolve_entity (one per Knesset).
+    Group the items into themes yourself and compute each theme's share with `compute`."""
+    filters: dict[str, Any] = {"committee": committee}
+    if knesset:
+        filters["knesset"] = knesset
+    filters |= {k: v for k, v in {"date_from": date_from, "date_to": date_to}.items() if v}
+    limit = min(max(limit, 10), 200)
+    parts = {
+        "sessions": metric("committee_sessions", None, filters),
+        "appearances": metric("agenda_items", None, filters),
+        "words": metric("words_spoken", None, filters),
+        "by_type": metric("agenda_items", ["item_type"], filters, 20),
+        "top_items": metric("agenda_items", ["item"], filters, limit),
+        "words_by_section": metric("words_spoken", ["section"], filters, limit),
+    }
+    evidence = [e for p in parts.values() for e in p["evidence"]]
+    totals = {k: next(iter(parts[k]["rows"][0].values())) if parts[k]["rows"] else 0
+              for k in ("sessions", "appearances", "words")}  # fmt: skip
+    return {
+        "totals": totals,
+        "by_type": parts["by_type"]["rows"],
+        "top_items": parts["top_items"]["rows"],
+        "words_by_section": parts["words_by_section"]["rows"],
+        "evidence": evidence,
+    }
+
+
+@tool
 def top_participants(
     by: str = "organization", filters: dict[str, Any] | None = None, limit: int = 25
 ) -> dict:

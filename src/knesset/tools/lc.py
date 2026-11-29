@@ -8,7 +8,13 @@ import psycopg
 from langchain_core.tools import StructuredTool, ToolException
 
 from knesset.tools.common import resolve_entity
-from knesset.tools.metrics import bill_votes, compute, metric, top_participants
+from knesset.tools.metrics import (
+    agenda_breakdown,
+    bill_votes,
+    compute,
+    metric,
+    top_participants,
+)
 from knesset.tools.research import facets, get_document, search_text, share_of_words
 from knesset.tools.sql import describe_schema, make_chart, sql_query
 from knesset.tools.summary import get_document_summary
@@ -20,6 +26,7 @@ AGENT_TOOLS: dict[str, list[Callable[..., dict]]] = {
     "analyst": [
         metric,
         bill_votes,
+        agenda_breakdown,
         sql_query,
         describe_schema,
         compute,

@@ -168,3 +168,30 @@
   question: מה החליטה הכנסת ה-25 על תוכנית ההתיישבות במאדים?
   expect:  # an honest "not found", not an invented answer
     - [לא נמצא, לא מצאתי, אין מידע, אין התייחסות, לא נמצאו, no information, not find, did not find, no record]
+- id: finance_agenda
+  kind: text
+  question: תעשה לי פילוח, על איזה נושאים מדברים בוועדת הכספים?
+  expect:
+    - [תקציב, budget]
+    - [מס, מיסוי, tax]
+    - [בנק, אשראי, banking, credit]
+    - ["%"]
+- id: finance_agenda_types
+  kind: sql
+  question: >-
+    In the 25th Knesset, what kind of agenda item appeared most often on the Finance Committee's
+    agenda (bills, queries, general subjects …), and how many times?
+  sql: >-
+    select count(*) from marts.fct_session_item si
+    join marts.fct_committee_session s on s.committee_session_id = si.session_id
+    where si.session_type = 'committee' and s.knesset_num = 25
+      and s.committee_name = 'ועדת הכספים'
+    group by si.item_type_id order by 1 desc limit 1
+- id: economy_agenda
+  kind: text
+  question: Give me a breakdown of the topics the Economic Affairs Committee deals with in the 25th Knesset.
+  expect:
+    - [תחבורה, transport]
+    - [תקשורת, communication]
+    - [אנרגיה, energy, צרכנ, consumer]
+    - ["%"]
