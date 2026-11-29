@@ -11,7 +11,7 @@ from knesset.semantic import compile_metric
 from knesset.tools.common import query, tool
 
 STAGES = [  # (pattern in the vote's title or subject, stage); first match wins
-    (r"שלישית", "third"),
+    (r"שלישית|החוק כולו|הצעת החוק כולה", "third"),
     (r"ראשונה", "first"),
     (r"טרומית", "preliminary"),
     (r"שנייה|סעיף|הסתייגו", "second"),
@@ -42,8 +42,8 @@ def stage(vote: dict) -> str:
 def bill_votes(bill_id: int) -> dict:
     """Every plenum vote on a bill in time order, each with its reading stage as far as the title
     and subject show it (preliminary, first, second = sections and reservations, third, or
-    other), and how each faction voted in the final vote: the bill's last vote (a bill's third
-    reading is its last vote; the stage labels are a hint, the order is the rule)."""
+    other), and how each faction voted in the final vote: the last vote marked third reading,
+    else the bill's last vote (`final_vote.basis` says which, and when it names a section)."""
     votes, votes_sql = query(
         """select v.vote_id, v.vote_datetime, ps.knesset_num, v.vote_title, v.vote_subject,
                   v.vote_status_desc, v.n_for, v.n_against, v.n_abstain
@@ -55,23 +55,32 @@ def bill_votes(bill_id: int) -> dict:
         return {"bill_id": bill_id, "votes": [], "evidence": [{"type": "sql", "ref": votes_sql}]}
     for v in votes:
         v["stage"] = stage(v)
-    final = votes[-1]
-    final["stage"] = "final"  # the last vote is the final one, whatever its subject says
+    third = [v for v in votes if v["stage"] == "third"]
+    final = (third or votes)[-1]
+    if third:
+        basis = "marked third reading"
+    else:
+        basis = "the bill's last vote; the data does not mark its third reading"
+        if final["stage"] == "second":
+            basis += (f"; it names a section or reservation ({final['vote_title']}), so it "
+                      "may be a second-reading vote")  # fmt: skip
     by_faction, faction_sql = query(
         """select faction_name, result_desc, count(*) as mks from marts.fct_vote_result
            where vote_id = %(v)s and result_desc in ('בעד', 'נגד', 'נמנע')
            group by 1, 2 order by 1, 3 desc""",
         {"v": final["vote_id"]},
     )
-    second = [v for v in votes[:-1] if v["stage"] == "second"]
-    shown = [v for v in votes[:-1] if v["stage"] != "second"][-29:] + [final]  # sections: counted
+    rest = [v for v in votes if v is not final]
+    second = [v for v in rest if v["stage"] == "second"]
+    shown = [v for v in rest if v["stage"] != "second"][-29:] + [final]  # sections: counted
     return {
         "bill_id": bill_id,
         "n_votes": len(votes),
         "second_reading_votes": {"count": len(second), "first": second[0]["vote_datetime"],
                                  "last": second[-1]["vote_datetime"]} if second else None,
         "votes": shown[:30],
-        "final_vote": {"vote_id": final["vote_id"], "stage": final["stage"],
+        "final_vote": {"vote_id": final["vote_id"], "title": final["vote_title"],
+                       "basis": basis, "vote_datetime": final["vote_datetime"],
                        "n_for": final["n_for"], "n_against": final["n_against"],
                        "n_abstain": final["n_abstain"], "by_faction": by_faction},
         "evidence": [{"type": "sql", "ref": votes_sql}, {"type": "sql", "ref": faction_sql}],

@@ -148,7 +148,9 @@ class FakeChat(BaseChatModel):
         return ChatResult(generations=[ChatGeneration(message=msg)])
 
 
-def run_graph(script: Script, question: str = "כמה אנשים יש, ומה עם הרכבת?", **kw: Any):
+def run_graph(
+    script: Script, question: str = "How many people are there, and is the train late?", **kw: Any
+):
     g = kw.pop("graph", None) or graph.build(*graph._memory())
     events = list(graph.ask(question, models=script.models, graph=g, **kw))
     nodes = [n for n, _ in events[:-1] if n not in ("event", "tool")]
@@ -292,6 +294,18 @@ def test_cut_off_answers_are_written_again(data):  # noqa: F811
     assert sum(a == "writer" for a, _ in script.prompts) == 2  # one retry
 
 
+def test_answers_follow_the_question_language(data):  # noqa: F811
+    assert graph.language("כמה הצעות חוק עברו בכנסת ה-25?") == "Hebrew"
+    assert (
+        graph.language("Which MKs spoke most about the cost of living (יוקר המחיה)?") == "English"
+    )
+    script = Script(answer="יש 3 אנשים [1]; הרכבת מאחרת [2].")  # Hebrew, like the findings
+    _, result, _ = run_graph(script)  # an English question
+    writer = [p for a, p in script.prompts if a == "writer"]
+    assert len(writer) == 2 and "was not in English" in writer[1]
+    assert "Write the answer and the caveats in English." in writer[0]
+
+
 def test_numbers_check_reads_sql_calc_and_passages():
     calc = {"type": "calc", "ref": "100 * 1 / 8 = 12.5"}
     chunk = {"type": "chunk", "ref": "7"}
@@ -376,7 +390,7 @@ class _nullctx:
 
 
 def test_ask_cli(data, monkeypatch):  # noqa: F811
-    output = cli(monkeypatch, Script(), ["ask", "כמה אנשים יש?"])
+    output = cli(monkeypatch, Script(), ["ask", "How many people are there?"])
     for line in ("plan   t1 → analyst", "plan   t2 → researcher (after t1)", "tool sql_query",
                  "agent  t1 analyst: 1 findings", "verify pass", "There are 3 people [1]",
                  "[1] sql select count(*)", "9 calls · 5 steps", "--thread "):  # fmt: skip
@@ -459,8 +473,8 @@ def test_tool_loops_cache_their_prompt():
 def test_a_cut_off_revision_keeps_the_draft(data, monkeypatch):  # noqa: F811
     real = graph.write
 
-    def write(ctx, step, shared, rest):
-        result = real(ctx, step, shared, rest)
+    def write(ctx, step, shared, rest, question):
+        result = real(ctx, step, shared, rest, question)
         return result.model_copy(update={"answer": "There are 3"}) if step == "revise" else result
 
     monkeypatch.setattr(graph, "write", write)

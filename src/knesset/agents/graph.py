@@ -397,11 +397,23 @@ def cut_off(text: str) -> bool:
     return bool(text) and not text.endswith(ENDINGS)
 
 
-def write(ctx: Context, step: str, shared: str, rest: str) -> Draft:
-    """The writer's answer; once more if it stopped mid-sentence."""
+def language(text: str) -> str:
+    """Hebrew or English, by which letters the text has more of."""
+    hebrew = len(re.findall(r"[\u05d0-\u05ea]", text))
+    return "Hebrew" if hebrew >= len(re.findall(r"[A-Za-z]", text)) else "English"
+
+
+def write(ctx: Context, step: str, shared: str, rest: str, question: str) -> Draft:
+    """The writer's answer in the question's language (the findings are often Hebrew); once
+    more if it stopped mid-sentence or came back in the other language."""
+    lang = language(question)
+    rest += f"\n\nWrite the answer and the caveats in {lang}."
     result: Draft = structured(ctx, step, Draft, shared, rest)
     if cut_off(result.answer):
         again = rest + "\n\nYour last answer stopped mid-sentence. Write it complete, shorter."
+        result = structured(ctx, step, Draft, shared, again)
+    elif language(result.answer) != lang:
+        again = rest + f"\n\nYour last answer was not in {lang}. Write it all in {lang}."
         result = structured(ctx, step, Draft, shared, again)
     return result
 
@@ -411,7 +423,7 @@ def draft(state: State, runtime: Runtime[Context]) -> State:
     ctx.budget.step("draft")
     sources = sources_of(state["results"])
     rest = f"Question: {state['question']}\n\nWrite the answer from the findings above."
-    result = write(ctx, "draft", evidence(state["results"], sources), rest)
+    result = write(ctx, "draft", evidence(state["results"], sources), rest, state["question"])
     return {"draft": result.model_dump(), "sources": sources}
 
 
@@ -475,7 +487,7 @@ def revise(state: State, runtime: Runtime[Context]) -> State:
         "Add no new fact. Write it as clean final text: no wrong values left in, no editing "
         "notes. Say in caveats, in the answer's language, what you removed."
     )
-    result = write(ctx, "revise", evidence(state["results"], sources), rest)
+    result = write(ctx, "revise", evidence(state["results"], sources), rest, state["question"])
     if cut_off(result.answer):  # keep the draft; finish says it was not fully verified
         return {"revised": False}
     return {"draft": result.model_dump(), "revised": True}

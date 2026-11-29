@@ -52,7 +52,7 @@ def test_openai_models(monkeypatch):
 
 def test_matrix_runs_grades_and_reports(data, tmp_path, monkeypatch):  # noqa: F811
     questions = [
-        {"id": "people", "kind": "sql", "question": "כמה אנשים?",
+        {"id": "people", "kind": "sql", "question": "How many people?",
          "sql": "select count(*) from marts.dim_person"},
         {"id": "train", "kind": "text", "question": "מה עם הרכבת?",
          "expect": [["train"], ["bus"]]},
@@ -81,7 +81,7 @@ def test_matrix_runs_grades_and_reports(data, tmp_path, monkeypatch):  # noqa: F
 
 
 def test_eval_goes_on_after_an_error_and_resumes(data, tmp_path, monkeypatch):  # noqa: F811
-    questions = [{"id": "people", "kind": "sql", "question": "כמה אנשים?",
+    questions = [{"id": "people", "kind": "sql", "question": "How many people?",
                   "sql": "select count(*) from marts.dim_person"}]  # fmt: skip
     (tmp_path / "q.yaml").write_text(yaml.safe_dump(questions, allow_unicode=True))
     (tmp_path / "c.yaml").write_text("baseline: {}\nbad: {}\n")
@@ -121,8 +121,10 @@ def test_follow_up_is_asked_in_the_same_thread(data, monkeypatch):  # noqa: F811
 
     monkeypatch.setattr(evals, "ask", ask)
     script = Script()
-    result = evals.answer_one("ומי מהם?", "u", lambda: script.models, ["כמה אנשים?"])
-    assert [q for q, _ in asked] == ["כמה אנשים?", "ומי מהם?"] and len({t for _, t in asked}) == 1
+    result = evals.answer_one("And who are they?", "u", lambda: script.models, ["How many people?"])
+    assert [q for q, _ in asked] == ["How many people?", "And who are they?"] and len(
+        {t for _, t in asked}
+    ) == 1
     assert result["usage"]["cost_usd"] == pytest.approx(2 * 9 * 3000 / 1e6)  # both questions
     plans = [p for a, p in script.prompts if a == "planner"]
     assert "Earlier in this conversation" in plans[-1]

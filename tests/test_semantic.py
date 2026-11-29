@@ -37,7 +37,9 @@ create table marts.fct_vote as select * from (values
     (1::bigint, '2024-12-16 10:00'::timestamp, 50::bigint, 900::bigint, 1,
      'הצעת חוק א - קריאה ראשונה'::text, ''::text, 'התקבלה'::text, 59, 57, 0),
     (2, '2025-03-24 10:00', 50, 900, 2, 'סעיף 1', 'הסתייגות', 'נדחתה', 52, 66, 0),
-    (3, '2025-03-24 11:00', 50, 900, 3, 'הצעת חוק א - קריאה שלישית', '', 'התקבלה', 66, 52, 0))
+    (3, '2025-03-24 11:00', 50, 900, 3, 'הצעת חוק א - קריאה שלישית', '', 'התקבלה', 66, 52, 0),
+    (4, '2025-03-24 12:00', 50, 901, 4, 'הצעת חוק ב', '', 'התקבלה', 60, 50, 0),
+    (5, '2025-03-24 13:00', 50, 901, 5, 'סעיף 9', '', 'התקבלה', 66, 52, 0))
     as t (vote_id, vote_datetime, plenum_session_id, item_id, ordinal, vote_title,
           vote_subject, vote_status_desc, n_for, n_against, n_abstain);
 create table marts.fct_vote_result as select * from (values
@@ -112,11 +114,15 @@ def test_metric_values_and_filters(marts):
 def test_bill_votes_finds_the_final_vote(marts):
     result = bill_votes(900)
     assert result["n_votes"] == 3 and result["second_reading_votes"]["count"] == 1
-    assert [v["stage"] for v in result["votes"]] == ["first", "final"]
+    assert [v["stage"] for v in result["votes"]] == ["first", "third"]
     final = result["final_vote"]
     assert (final["vote_id"], final["n_for"], final["n_against"]) == (3, 66, 52)
+    assert final["basis"] == "marked third reading"
     assert {r["faction_name"] for r in final["by_faction"]} == {"הליכוד", "יש עתיד"}
     assert len(result["evidence"]) == 2
+    unmarked = bill_votes(901)["final_vote"]  # no third-reading mark, last vote a section
+    assert unmarked["vote_id"] == 5 and "does not mark" in unmarked["basis"]
+    assert "סעיף 9" in unmarked["basis"]
 
 
 def test_top_participants_counts_sessions(marts):

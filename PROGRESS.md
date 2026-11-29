@@ -423,9 +423,12 @@
 - No `a2a:` errors. One trace across services: 9/9 questions that called a remote agent have the server's `agent.<name>` span in the question's trace (the construction-waste question went to the summarizer, local).
 - Fixes on the way: `run_sync` (Jupyter's running loop); the stitching check reads only our `a2a.<agent>` spans (the SDK traces its internals as `a2a.client…`/`a2a.server…`); the run table is saved to `logs/notebook08/` before the checks.
 
+**Fixed after the run**
+- English questions sometimes got Hebrew answers (the writer followed the Hebrew findings). The code now detects the question's language (Hebrew vs Latin letters), names it in the writer's instruction, and writes once more if the answer comes back in the other language (as for cut-off answers).
+- `bill_votes` called the last vote "final" even when it was a section ("סעיף 9" for the 2025 budget law). The final vote is now the last vote marked third reading (or "the whole law"); without one it is the last vote, and `final_vote.basis` says so, and that it names a section when it does. The analyst calls it the third reading only on the marked basis.
+- Tests: 138 (both fixes), run here against a local Postgres 16 + pgvector 0.8.
+
 **Open**
-- English questions sometimes get Hebrew answers ("Which committees…", "How did the factions vote…", both modes): the writer follows the Hebrew findings, not the question.
-- `bill_votes`' "last vote = final" is wrong for the 2025 budget law: its last vote is "סעיף 9" (one section), not the third reading. The writer flagged it in a caveat; the tool needs a better final-vote rule.
 - Model overrides in `eval/configs.yaml` do not reach a remote agent: it uses its own `agents.yaml`.
 - The card's URL is the host-side one (`--public-url`), for an orchestrator running natively; an orchestrator inside docker would need the service names.
 
