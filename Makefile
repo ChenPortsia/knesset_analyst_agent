@@ -71,7 +71,8 @@ fmt:
 	uv run ruff check --fix .
 	uv run ruff format .
 
-ui:  # the Chainlit UI natively (models on the local GPU); docker: the `ui` service
+ui:  # the Chainlit UI natively (models on the local GPU); stops the docker `ui` on the same port
+	-$(COMPOSE) stop ui 2>/dev/null
 	uv run --extra embed chainlit run src/knesset/ui/app.py --host 127.0.0.1 --port 8000
 
 a2a:  # the analyst and researcher as A2A services (docker; researcher on CPU)
