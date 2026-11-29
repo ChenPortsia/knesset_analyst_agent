@@ -138,7 +138,8 @@ def compare_sessions(
     date_to: str | None = None,
 ) -> dict:
     """Compare committee sessions between groups — by default who chaired them (chair_kind:
-    official, member, substitute_member, other, unknown); also committee, chair_faction, type,
+    official, member, substitute_member, other, unknown; cancelled sessions are left out); also
+    committee, chair_faction, type,
     knesset or chair, or several (e.g. ["committee", "chair_kind"] to compare within each
     committee). Per group: sessions, and the median and mean of each feature: length in
     minutes, agenda items, bill items, general subjects, words, speakers, members present,
@@ -146,7 +147,7 @@ def compare_sessions(
     by = by or ["chair_kind"]
     if bad := [b for b in by if b not in GROUPS]:
         raise ValueError(f"cannot group by {bad}; groups: {sorted(GROUPS)}")
-    where, params = ["true"], {}
+    where, params = ["chair_kind <> 'cancelled'"], {}  # cancelled sessions have nothing to compare
     for name, col, value in (("committee", "committee_id", committee),
                              ("knesset", "knesset_num", knesset)):  # fmt: skip
         if value:

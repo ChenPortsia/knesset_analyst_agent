@@ -534,7 +534,7 @@ models:
       - name: chair_word_share
         description: "Chair's share of the session's words. | חלק המילים של מנהל הישיבה."
       - name: chair_kind
-        description: "official / member / substitute_member / other / unknown: the chair's committee position on the day. | סוג מנהל הישיבה."
+        description: "official / member / substitute_member / other / cancelled / unknown: the chair's committee position on the day (cancelled: status מבוטלת; unknown: held, but no protocol or chair tag). | סוג מנהל הישיבה."
       - name: official_chair_id
         description: "The committee's official chair (יו\"ר ועדה) on that date. | יו\"ר הוועדה הרשמי באותו יום."
       - name: chair_faction
@@ -603,4 +603,6 @@ models:
       - name: chaired_other
         description: "Sessions chaired by an MK not on the committee. | בניהול ח\"כ אחר."
       - name: chaired_unknown
-        description: "Sessions without a protocol or chair tag. | לא ידוע."
+        description: "Held sessions without a protocol or chair tag. | לא ידוע."
+      - name: cancelled_sessions
+        description: "Cancelled sessions (status מבוטלת). | ישיבות שבוטלו."

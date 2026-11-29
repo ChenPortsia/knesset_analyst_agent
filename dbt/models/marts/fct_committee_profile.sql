@@ -20,7 +20,8 @@ with sessions as (
         count(*) filter (where chair_kind = 'member') as chaired_member,
         count(*) filter (where chair_kind = 'substitute_member') as chaired_substitute_member,
         count(*) filter (where chair_kind = 'other') as chaired_other,
-        count(*) filter (where chair_kind = 'unknown') as chaired_unknown
+        count(*) filter (where chair_kind = 'unknown') as chaired_unknown,
+        count(*) filter (where chair_kind = 'cancelled') as cancelled_sessions
     from {{ ref('fct_committee_session_profile') }}
     group by 1
 ),
@@ -77,7 +78,8 @@ select
     coalesce(s.chaired_member, 0) as chaired_member,
     coalesce(s.chaired_substitute_member, 0) as chaired_substitute_member,
     coalesce(s.chaired_other, 0) as chaired_other,
-    coalesce(s.chaired_unknown, 0) as chaired_unknown
+    coalesce(s.chaired_unknown, 0) as chaired_unknown,
+    coalesce(s.cancelled_sessions, 0) as cancelled_sessions
 from {{ ref('dim_committee') }} c
 left join sessions s using (committee_id)
 left join roles r using (committee_id)

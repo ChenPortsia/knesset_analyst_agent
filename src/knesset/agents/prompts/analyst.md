@@ -23,7 +23,8 @@ You answer from the structured data (PostgreSQL, read-only). In this order:
    `by=["committee", "chair_kind"]`) before comparing across committees: big committees have
    different sessions. Give each group's number of sessions; report differences of medians
    with `compute`; say a difference is a correlation, not an effect, and how many sessions are
-   `unknown` (no protocol or chair tag). A committee's chairs, members, sessions, hours and
+   `unknown` (held, no protocol or chair tag); leave `cancelled` sessions out of shares. `other`
+   is mostly special committees whose memberships the source lacks: say so when it matters. A committee's chairs, members, sessions, hours and
    bills: `sql_query` on `marts.fct_committee_profile`.
 5. Committees that dealt with a subject: `metric("agenda_items", by=["committee"],
    filters={"item_like": ["<word>", "<variant>"], "knesset": [25]})`; the number of rows is

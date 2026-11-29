@@ -2,7 +2,8 @@
 -- speakers, attendance and who chaired it. chair_kind compares the chairing person (the
 -- protocol's יור tag, most words) with their committee position on the session date:
 -- official (יו"ר ועדה), member, substitute_member (מ"מ חבר ועדה), other (an MK not on the
--- committee that day), unknown (no protocol or no chair tag).
+-- committee that day; mostly special committees, whose memberships the source lacks), cancelled
+-- (status מבוטלת), unknown (held, but no protocol or no chair tag).
 with protocol as (
     select distinct on (parent_id) parent_id as committee_session_id, doc_id
     from {{ source('text', 'documents') }}
@@ -87,6 +88,7 @@ select
     c.n_chair_names,
     round(c.chair_words::numeric / nullif(t.words, 0), 3) as chair_word_share,
     case
+        when c.chair_person_id is null and s.status_desc = 'מבוטלת' then 'cancelled'
         when c.chair_person_id is null then 'unknown'
         when k.rank = 1 then 'official'
         when k.rank = 2 then 'member'

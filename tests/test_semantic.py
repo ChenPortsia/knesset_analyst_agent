@@ -54,7 +54,9 @@ create table marts.fct_committee_session_profile as select * from (values
     (2, 7, 'ועדת הכספים', 25, '2025-02-05', 'פתוחה', 120, 1, 1, 0, 3000, 9, 2, 6, 2::bigint,
      'אלון שוסטר', 'member', 0.1, 'יש עתיד'),
     (3, 7, 'ועדת הכספים', 25, '2025-03-05', 'פתוחה', 80, 1, 0, 1, 2000, 7, 3, 4, 1::bigint,
-     'דוד ביטן', 'official', 0.5, 'הליכוד')) as t
+     'דוד ביטן', 'official', 0.5, 'הליכוד'),
+    (4, 7, 'ועדת הכספים', 25, '2025-03-12', 'פתוחה', null, 0, 0, 0, null, null, null, null,
+     null, null, 'cancelled', null, null)) as t
     (committee_session_id, committee_id, committee_name, knesset_num, start_date, type_desc,
      duration_min, n_items, n_bill_items, n_topic_items, words, n_speakers, n_members_present,
      n_guests, chair_person_id, chair_name, chair_kind, chair_word_share, chair_faction);
@@ -172,13 +174,14 @@ def test_committees_on_a_subject_and_who_chaired(marts):
     with pytest.raises(ValueError, match="dimension"):
         metric("agenda_items", None, {"subject_like": ["x"]})
     chairs = metric("chaired_sessions", ["chair_kind"])["rows"]
-    assert chairs == [{"chair_kind": "official", "chaired_sessions": 2},
-                      {"chair_kind": "member", "chaired_sessions": 1}]  # fmt: skip
+    assert {r["chair_kind"]: r["chaired_sessions"] for r in chairs} == {
+        "official": 2, "member": 1, "cancelled": 1}  # fmt: skip
 
 
 def test_compare_sessions_by_who_chaired(marts):
     result = compare_sessions(["chair_kind"], committee=[7], knesset=[25])
     by_kind = {g["chair_kind"]: g for g in result["groups"]}
+    assert "cancelled" not in by_kind  # nothing to compare
     assert by_kind["official"]["sessions"] == 2 and by_kind["member"]["sessions"] == 1
     assert by_kind["official"]["duration_min_median"] == 70  # median of 60 and 80
     assert by_kind["member"]["words_mean"] == 3000

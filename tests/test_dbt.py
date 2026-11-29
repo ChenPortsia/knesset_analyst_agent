@@ -88,6 +88,13 @@ ROWS: dict[str, list[dict]] = {
             "FinishDate": "2023-01-02T11:30:00+02:00",
         },
         {"Id": 501, "CommitteeID": 7, "KnessetNum": 25, "StartDate": "2023-01-09T10:00:00+02:00"},
+        {
+            "Id": 502,
+            "CommitteeID": 7,
+            "KnessetNum": 25,
+            "StatusDesc": "מבוטלת",
+            "StartDate": "2023-01-16T10:00:00+02:00",
+        },
     ],
     "kns_cmtsessionitem": [{"Id": 1, "CommitteeSessionID": 500, "ItemID": 9000, "ItemTypeID": 2}],
     "kns_plenumsession": [{"Id": 600, "KnessetNum": 25}],
@@ -253,10 +260,11 @@ def test_dbt_build(db, monkeypatch):
                 from marts.fct_committee_session_profile order by 1""") == [
         (500, 90, 1, 200, "official", 0.25, 1, 1, 1),
         (501, None, 0, 200, "member", 0.25, 1, None, None),
+        (502, None, 0, None, "cancelled", None, 1, None, None),
     ]
     assert q("""select sessions, hours::float, members, chairs, chaired_official, chaired_member,
-                       bill_items from marts.fct_committee_profile""") == [
-        (2, 1.5, 1, "ישראל כהן", 1, 1, 1)
+                       cancelled_sessions, bill_items from marts.fct_committee_profile""") == [
+        (3, 1.5, 1, "ישראל כהן", 1, 1, 1, 1)
     ]
     assert q("select session_item_key from marts.fct_session_item order by 1") == [
         ("c:1",),

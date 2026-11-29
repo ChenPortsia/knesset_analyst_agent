@@ -31,7 +31,7 @@ glossary:
   - terms: [כמה ועדות עסקו, אילו ועדות דנו, which committees dealt with]
     means: "committees with the subject on their agenda (`agenda_items` by committee, `item_like`); mentions in speech are wider."
   - terms: [ניהל את הישיבה, ממלא מקום, מחליף, chaired, substitute]
-    means: "who chaired a committee session (`chair_kind`): official (the committee's chair that day), member, substitute_member (מ\"מ חבר ועדה), other (MK not on the committee), unknown (no protocol or chair tag). Metric `chaired_sessions`; differences: `compare_sessions`."
+    means: "who chaired a committee session (`chair_kind`): official (the committee's chair that day), member, substitute_member (מ\"מ חבר ועדה), other (MK not on the committee; mostly special committees, whose members the source lacks), cancelled, unknown. Metric `chaired_sessions`; differences: `compare_sessions`."
   - terms: [מאפייני ועדה, נתוני ועדה, committee metadata]
     means: "`marts.fct_committee_profile`; per session `fct_committee_session_profile`."
   - terms: [כנסת ה-25, the 25th Knesset]
@@ -93,7 +93,7 @@ entities:
     columns: committee_name, knesset_num, category_desc, committee_type_desc, chairs (names),
       members, substitute_members, sessions, sessions_with_protocol, hours, median_duration_min,
       agenda_items, bill_items, query_items, topic_items, bills_prepared, bills_passed,
-      chaired_official / _member / _substitute_member / _other / _unknown (sessions)
+      chaired_official / _member / _substitute_member / _other / _unknown, cancelled_sessions
   session_profile:
     table: marts.fct_committee_session_profile
     key: committee_session_id
@@ -101,7 +101,7 @@ entities:
       n_bill_items, n_topic_items, has_protocol, words, n_speakers, n_members_present, n_guests,
       chair_person_id, chair_name, chair_kind, chair_word_share, official_chair_id, chair_faction
     notes:
-      - Protocol columns (words … chair) are null without a protocol; chair_kind is then unknown.
+      - "No protocol: protocol columns are null, chair_kind unknown (held) or cancelled (leave out)."
   session_item:
     table: marts.fct_session_item
     key: session_item_key
