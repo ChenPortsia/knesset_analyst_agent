@@ -33,13 +33,17 @@ def admin(db: str) -> tuple[list[str], dict[str, str]]:
     return args, os.environ | {"PGPASSWORD": s.postgres_password}
 
 
-def databases() -> list[str]:
-    """The knesset database, and Phoenix's when it exists on the same server."""
+def databases() -> dict[str, int]:
+    """The knesset database, and Phoenix's when it exists on the same server, with sizes."""
     s = settings()
     url = f"postgresql://postgres:{s.postgres_password}@{s.db_host}:{s.db_port}/{s.db_name}"
     with psycopg.connect(url, connect_timeout=5) as conn:
-        has_phoenix = conn.execute("select 1 from pg_database where datname = 'phoenix'").fetchone()
-    return [s.db_name] + (["phoenix"] if has_phoenix else [])
+        rows = conn.execute(
+            "select datname, pg_database_size(datname) from pg_database"
+            " where datname = any(%s)", ([s.db_name, "phoenix"],)
+        ).fetchall()  # fmt: skip
+    sizes = dict(rows)
+    return {db: sizes[db] for db in (s.db_name, "phoenix") if db in sizes}
 
 
 def counts(db: str | None = None) -> dict[str, int | None]:
@@ -70,8 +74,14 @@ def backup(keep: int | None = None, runner=subprocess.run) -> Path:
     s = settings()
     root = s.backup_dir if s.backup_dir.is_absolute() else ROOT / s.backup_dir
     folder = root / datetime.now().strftime("%Y-%m-%d_%H%M")
+    sizes = databases()
+    root.mkdir(parents=True, exist_ok=True)
+    free, need = shutil.disk_usage(root).free, sum(sizes.values())
+    if free < need:  # embeddings barely compress: a dump can be close to the database's size
+        raise RuntimeError(f"not enough disk space in {root}: {free / 1e9:.1f} GB free, the "
+                           f"databases take {need / 1e9:.1f} GB; free space first")  # fmt: skip
     folder.mkdir(parents=True, exist_ok=True)
-    dbs = databases()
+    dbs = list(sizes)
     try:
         for db in dbs:
             args, env = admin(db)

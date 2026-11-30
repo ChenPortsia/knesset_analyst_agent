@@ -58,6 +58,15 @@ def test_old_backups_are_pruned_and_secrets_never_copied(db, tmp_path, monkeypat
     assert (folder / "env.template").read_text() == "ANTHROPIC_API_KEY=\nDB_NAME=\n"
 
 
+def test_no_backup_without_room_for_it(db, tmp_path, monkeypatch):
+    monkeypatch.setenv("BACKUP_DIR", str(tmp_path))
+    settings.cache_clear()
+    monkeypatch.setattr(backup.shutil, "disk_usage", lambda p: type("U", (), {"free": 1})())
+    with pytest.raises(RuntimeError, match="not enough disk space"):
+        backup.backup(runner=lambda *a, **k: pytest.fail("must not dump"))
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_a_failed_dump_leaves_no_folder(db, tmp_path, monkeypatch):
     monkeypatch.setenv("BACKUP_DIR", str(tmp_path))
     settings.cache_clear()
