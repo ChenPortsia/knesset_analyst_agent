@@ -150,6 +150,9 @@ Charts use plotly's own JS, served at `/pages/plotly.js` (no CDN).
 | Data & loading | freshness, coverage per Knesset, last run per pipeline step, last sync per source table, largest tables |
 | Semantic layer + tools | metrics, glossary and routes; run a metric or tool and see its SQL and result |
 | Under the hood | models and effort, local/A2A, remembered entities, latest eval report, a checker demo |
+| NER lab | named entities in a text or a random protocol passage (DictaBERT-NER, local), highlighted by type, people and parties linked to the database |
+| Trace explorer | recent questions from Phoenix (path, verdict, cost by step, time); one question's spans as a tree with their durations, models and tools |
+| Prompts | each agent's system prompt as sent (common.md + its prompt + its semantic-layer part), its parts, and its tools with their descriptions |
 | על המערכת | the agents-and-tools diagram, what each tool does, and the Hebrew description of the data and the flow |
 
 ## Operations

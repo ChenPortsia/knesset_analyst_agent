@@ -491,6 +491,12 @@
 
 - Pages aligned to the left (all of them, the Hebrew one too). The Data page was slow: its coverage table counted every chunk and embedding live, twice per Knesset (millions of rows). Now dbt builds `marts.text_coverage` (documents by status, chunks, embedded, `counted_at`) in the nightly `dbt-profiles` step, the page reads it (or counts live once before the table exists), and the whole overview is cached for 5 minutes. Tests: 179.
 
+**Three more pages (30 Nov 2026, the user)**
+- **NER lab:** a text, or a random protocol passage; DictaBERT-NER (local, loaded once) marks people, organizations, places… in colour (score on hover); a table of the entities with people and parties linked to the database where unambiguous (the same `Linker` as the NER step).
+- **Trace explorer:** recent questions from Phoenix (time, user, question, path, verdict, cost, steps, seconds, cost by step); one question's spans as an indented tree with start, duration, model or tool details, tokens and status; a link to Phoenix; a plain message when Phoenix is down.
+- **Prompts:** each agent's system prompt exactly as `specialist.prompt()` builds it (common.md + its prompt + its part of the semantic layer), its size, its parts, and its tools with their full descriptions.
+- Header links and icons for the three; docs, both READMEs and the Hebrew page updated. Tests: 182.
+
 **Open**
 - To do on the Mac: real questions in the UI, two users with separate histories, notebook 09 with Phoenix.
 - Fixed (30 Nov 2026): element contents (source panels, tables, CSV, charts) are stored in `app.files` through a Chainlit storage client (`ui/files.py`, migration `009_files_app.sql`), so a reopened conversation shows them again; `/files/<key>` serves a file only to the owner of its thread (404 otherwise). Checked live: a reopened thread shows the chunk panel, table and CSV. The files are in the backups with the rest of the database.

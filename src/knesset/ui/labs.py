@@ -279,3 +279,136 @@ def tools_he() -> pd.DataFrame:
     tools = hebrew()["tools"]
     return pd.DataFrame([{"כלי": name, "סוכנים": ", ".join(who), "מה הוא עושה": tools[name]}
                          for name, who in used.items()])  # fmt: skip
+
+
+# --- NER lab ---------------------------------------------------------------------------------
+
+_ner: dict[str, Any] = {}  # the tagger and the name linker, loaded once
+
+
+def ner_demo(text: str = "", tagger: Any = None) -> dict:
+    """Named entities in a text (or a random protocol chunk when empty): the spans to highlight
+    and a table of entities, with person and party names linked to the database where
+    unambiguous. DictaBERT-NER runs locally (free)."""
+    from knesset.config import detect_device
+    from knesset.enrich import ner
+
+    source, when = "your text", None
+    with connect("agent_ro") as conn:
+        if not text.strip():
+            row = conn.execute("""select c.text, c.doc_id, d.doc_date from text.chunks c
+                                  join text.documents d using (doc_id)
+                                  where c.meta->>'kind' = 'turns' and length(c.text) > 300
+                                  order by random() limit 1""").fetchone()  # fmt: skip
+            if row:
+                text, source, when = ner.ner_text(row[0]), row[1], row[2]
+        if tagger is None:
+            if "tagger" not in _ner:
+                _ner["tagger"] = ner.load_tagger(detect_device(settings().device))
+            tagger = _ner["tagger"]
+        if "linker" not in _ner:
+            _ner["linker"] = ner.Linker(conn)
+        found = tagger([text])[0] if text.strip() else []
+        rows = ner.entities(text, found, _ner["linker"], when)
+    spans = [
+        (e["start"], e["end"], ner.TYPES.get(e["entity_group"], "misc"), e["score"])
+        for e in found
+        if e["score"] >= ner.MIN_SCORE and e["entity_group"] in ner.TYPES
+    ]
+    table = pd.DataFrame(rows, columns=["type", "surface", "normalized", "linked to", "id",
+                                        "score"])  # fmt: skip
+    return {"text": text, "source": source, "spans": spans, "entities": table}
+
+
+# --- Trace explorer --------------------------------------------------------------------------
+
+
+def traces(n: int = 30) -> pd.DataFrame:
+    """Recent questions from Phoenix: when, who, the question, path, verdict, cost, steps, time,
+    and the cost by step."""
+    from knesset.tracing import recent_questions
+
+    out = []
+    for q in recent_questions(n):
+        start, end = q.get("start_time") or "", q.get("end_time") or ""
+        seconds = None
+        if start and end:
+            seconds = round((pd.Timestamp(end) - pd.Timestamp(start)).total_seconds(), 1)
+        by_step = json.loads(q.get("cost_by_step") or "{}")
+        steps_cost = ", ".join(f"{k} {v:.3f}" for k, v in by_step.items())
+        out.append({"trace": q.get("trace_id"), "time": start[:16].replace("T", " "),
+                    "user": q.get("user_id", ""), "question": str(q.get("question", ""))[:120],
+                    "path": q.get("path", ""), "verdict": q.get("verdict", ""),
+                    "cost": round(float(q.get("cost_usd") or 0), 4), "steps": q.get("steps"),
+                    "seconds": seconds,
+                    "cost by step": steps_cost})  # fmt: skip
+    return pd.DataFrame(out)
+
+
+def trace_spans(trace_id: str) -> pd.DataFrame:
+    """Every span of one trace, in time order and indented under its parent: name, kind,
+    start (ms after the first span), duration (ms), and the model or tool details."""
+    import httpx
+
+    from knesset.tracing import PROJECT, flatten
+
+    url = f"{settings().phoenix_url}/v1/projects/{PROJECT}/spans"
+    resp = httpx.get(url, params={"trace_id": trace_id, "limit": 1000}, timeout=15)
+    resp.raise_for_status()
+    spans = resp.json()["data"]
+    if not spans:
+        return pd.DataFrame()
+    by_id = {sp["context"]["span_id"]: sp for sp in spans}
+
+    def depth(span: dict) -> int:
+        d, parent = 0, span.get("parent_id")
+        while parent in by_id and d < 20:
+            d, parent = d + 1, by_id[parent].get("parent_id")
+        return d
+
+    t0 = min(pd.Timestamp(sp["start_time"]) for sp in spans)
+    rows = []
+    for sp in sorted(spans, key=lambda x: x["start_time"]):
+        a = flatten(sp.get("attributes") or {})
+        start, end = pd.Timestamp(sp["start_time"]), pd.Timestamp(sp["end_time"])
+        detail = a.get("llm.model_name") or a.get("tool.args") or a.get("task_id") or ""
+        tokens = a.get("llm.token_count.total")
+        rows.append({"span": "· " * depth(sp) + sp["name"], "kind": sp.get("span_kind", ""),
+                     "start ms": round((start - t0).total_seconds() * 1000),
+                     "ms": round((end - start).total_seconds() * 1000),
+                     "detail": str(detail)[:120], "tokens": tokens,
+                     "status": (sp.get("status_code") or "").replace("UNSET", "")})  # fmt: skip
+    return pd.DataFrame(rows)
+
+
+# --- Prompts ---------------------------------------------------------------------------------
+
+PROMPTED = {"orchestrator": "Orchestrator (plan)", "analyst": "Analyst",
+            "researcher": "Researcher", "summarizer": "Summarizer",
+            "draft": "Writer (draft and revise)", "verifier": "Verifier"}  # fmt: skip
+
+
+def read(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+def prompts() -> list[dict]:
+    """Each agent's system prompt as sent, and its parts: the shared rules (common.md), its
+    own prompt, its part of the semantic layer; with the tools it gets and their descriptions."""
+    from knesset.agents.specialist import PROMPTS, prompt
+    from knesset.semantic import brief
+    from knesset.tools.lc import AGENT_TOOLS
+
+    out = []
+    for name, title in PROMPTED.items():
+        full = prompt(name)
+        agent = "writer" if name == "draft" else name
+        tools = [(f.__name__, " ".join((f.__doc__ or "").split()))
+                 for f in AGENT_TOOLS.get(name, [])]  # fmt: skip
+        out.append({"name": name, "title": title, "model": agents().get(agent, {}),
+                    "full": full, "chars": len(full), "tokens": len(full) // 4,
+                    "parts": [("common.md — shared rules", read(PROMPTS / "common.md")),
+                              (f"{name}.md — its own prompt", read(PROMPTS / f"{name}.md")),
+                              ("its part of the semantic layer", brief(name) or "(none)")],
+                    "tools": tools})  # fmt: skip
+    return out

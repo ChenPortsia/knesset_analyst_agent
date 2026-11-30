@@ -24,7 +24,11 @@ THEME = (
 )
 PAGES = {"retrieval": "Retrieval lab", "data": "Data & loading",
          "semantic": "Semantic layer + tools", "hood": "Under the hood",
+         "ner": "NER lab", "traces": "Trace explorer", "prompts": "Prompts",
          "about": "על המערכת"}  # fmt: skip
+ENTITY_COLORS = {"person": "#2563eb", "org": "#059669", "place": "#d97706", "facility": "#7c3aed",
+                 "event": "#db2777", "product": "#0891b2", "work": "#65a30d", "language": "#9333ea",
+                 "misc": "#6b7280"}  # fmt: skip
 COLORS = {"orchestrator": "#7c3aed", "analyst": "#0891b2", "researcher": "#059669",
           "summarizer": "#d97706", "writer": "#2563eb", "verifier": "#dc2626"}  # fmt: skip
 
@@ -170,6 +174,93 @@ def render_hood(user_id: str | None, checker: list[dict] | None = None) -> str:
     return "".join(out)
 
 
+def highlight(text: str, spans: list[tuple[int, int, str, float]]) -> str:
+    """The text with each entity marked in its type's colour (score on hover)."""
+    out, last = [], 0
+    for start, end, kind, score in sorted(spans):
+        if start < last:
+            continue  # overlapping spans: keep the first
+        color = ENTITY_COLORS.get(kind, "#6b7280")
+        out += [escape(text[last:start]),
+                f'<mark style="background:{color}33;border-bottom:2px solid {color};color:inherit"'
+                f' title="{kind} · {score:.2f}">{escape(text[start:end])}</mark>']  # fmt: skip
+        last = end
+    out.append(escape(text[last:]))
+    return "".join(out).replace("\n", "<br>")
+
+
+def render_ner(text: str, random: bool) -> str:
+    form = ('<form method="get" style="flex-direction:column"><textarea name="text" rows="5" '
+            'dir="auto" style="width:100%;padding:10px;border-radius:10px;border:1px solid '
+            f'var(--line);background:var(--bg);color:var(--fg);font-size:15px">{escape(text)}'
+            '</textarea><div style="display:flex;gap:8px"><button>Find entities</button>'
+            '<a href="?random=1" class="chips" style="align-self:center">a random protocol '
+            "passage</a></div></form>")  # fmt: skip
+    if not text.strip() and not random:
+        return form
+    r = labs.ner_demo(text)
+    legend = " ".join(f'<span class="tool" style="border-color:{c}">{k}</span>'
+                      for k, c in ENTITY_COLORS.items())  # fmt: skip
+    return (form + f'<p class="lead">From {escape(str(r["source"]))} · {legend}</p>'
+            f'<div class="card" dir="auto" style="line-height:2">{highlight(r["text"], r["spans"])}'
+            "</div>" + section("Entities (people and parties linked to the database when "
+                               "unambiguous)", table(r["entities"])))  # fmt: skip
+
+
+def render_traces(trace_id: str) -> str:
+    import httpx
+
+    from knesset.config import settings
+    from knesset.tracing import trace_link
+
+    try:
+        return trace_page(trace_id, trace_link)
+    except httpx.HTTPError as e:
+        return (
+            f'<p class="bad">Phoenix is not reachable at {escape(settings().phoenix_url)} '
+            f"({escape(type(e).__name__)}). Start it with <code>make up</code>.</p>"
+        )
+
+
+def trace_page(trace_id: str, trace_link: Any) -> str:
+    if trace_id:
+        spans = labs.trace_spans(trace_id)
+        head = (f'<p><a href="/pages/traces">← all questions</a> · '
+                f'<a href="{escape(trace_link(trace_id))}">open in Phoenix</a></p>')  # fmt: skip
+        if spans.empty:
+            return head + '<p class="lead">No spans for this trace (yet).</p>'
+        return head + section(f"{len(spans)} steps", table(spans))
+    t = labs.traces()
+    if t.empty:
+        return '<p class="lead">No questions in Phoenix yet.</p>'
+    rows = "".join(
+        "<tr>" + f'<td><a href="?trace={escape(str(r["trace"]))}">{escape(r["time"])}</a></td>'
+        + "".join(f"<td>{escape(str(r[c]))}</td>" for c in t.columns if c not in ("trace", "time"))
+        + "</tr>" for _, r in t.iterrows())  # fmt: skip
+    head = "".join(f"<th>{escape(c)}</th>" for c in t.columns if c != "trace")
+    return (f'<div class="scroll"><table><thead><tr>{head}</tr></thead><tbody>{rows}</tbody>'
+            "</table></div>")  # fmt: skip
+
+
+def render_prompts() -> str:
+    cards = []
+    for p in labs.prompts():
+        model = p["model"] if isinstance(p["model"], dict) else {"model": p["model"]}
+        tools = "".join(f"<tr><td><code>{escape(n)}</code></td><td>{escape(d)}</td></tr>"
+                        for n, d in p["tools"])  # fmt: skip
+        parts = "".join(f'<details><summary>{escape(t)}</summary><pre dir="auto">'
+                        f"{escape(x)}</pre></details>" for t, x in p["parts"])  # fmt: skip
+        cards.append(
+            f'<div class="card"><h2 style="margin-top:0">{escape(p["title"])}</h2>'
+            f'<p class="lead">{escape(model.get("model", ""))} · effort '
+            f'{escape(model.get("effort", "") or "—")} · system prompt ≈ {p["tokens"]:,} tokens '
+            f'({p["chars"]:,} characters)</p>'
+            f'<details><summary><b>The full system prompt, as sent</b></summary>'
+            f'<pre dir="auto">{escape(p["full"])}</pre></details>{parts}'
+            + (f"<h3>Tools</h3><table>{tools}</table>" if tools else "") + "</div>")  # fmt: skip
+    return "".join(cards)
+
+
 def agent_card(b: dict) -> str:
     color = COLORS.get(b["id"], "#6b7280")
     tools = "".join(f'<span class="tool" title="{escape(t["about"])}">{escape(t["name"])}</span>'
@@ -207,6 +298,12 @@ LEADS = {
                 "one and see its SQL.",
     "hood": "A Sonnet orchestrator plans; Haiku specialists work in parallel (locally or over "
             "A2A); a Haiku writer drafts; a checker verifies every claim against its source.",
+    "ner": "Named entities in Hebrew text with DictaBERT-NER (local, free): people, "
+           "organizations, places — and which names match an MK or a party.",
+    "traces": "Recent questions from Phoenix: path, verdict, cost and time; open one to see "
+              "every step — agents, tools and model calls — with its duration.",
+    "prompts": "Each agent's system prompt exactly as sent — shared rules + its own prompt + its "
+               "part of the semantic layer — and the tools it gets.",
     "about": "הסוכנים, הכלים והנתונים — ואיך נבנית תשובה.",
 }  # fmt: skip
 
@@ -235,7 +332,11 @@ def register(app: FastAPI) -> None:
         renders = {"retrieval": lambda: render_retrieval(request.query_params.get("q", "")),
                    "data": render_data,
                    "semantic": lambda: render_semantic(request.query_params.get("cmd", "")),
-                   "hood": lambda: render_hood(user_id), "about": render_about}  # fmt: skip
+                   "hood": lambda: render_hood(user_id), "about": render_about,
+                   "ner": lambda: render_ner(request.query_params.get("text", ""),
+                                             request.query_params.get("random") == "1"),
+                   "traces": lambda: render_traces(request.query_params.get("trace", "")),
+                   "prompts": render_prompts}  # fmt: skip
         try:
             body = await asyncio.to_thread(renders[key])
         except Exception as e:  # noqa: BLE001 — a demo page says what failed

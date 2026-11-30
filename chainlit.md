@@ -14,8 +14,9 @@ committee and plenum protocols (Knessets 25–26 for now).
   the drafts).
 - **More pages** (the links at the top): **Retrieval lab** (a search stage by stage); **Data &
   loading**; **Semantic layer + tools** (run a metric or tool, see its SQL); **Under the hood**
-  (models, memory, a checker demo, the latest eval); **על המערכת** (the agents and tools, in
-  Hebrew).
+  (models, memory, a checker demo, the latest eval); **NER lab** (entities in Hebrew text);
+  **Trace explorer** (recent questions, step by step); **Prompts** (every agent's system
+  prompt and tools); **על המערכת** (the agents and tools, in Hebrew).
 - **Limits:** each user has a daily number of questions and a monthly budget.
 
 Questions and answers are stored with your account and traced (Phoenix) to check the answers.

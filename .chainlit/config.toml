@@ -224,6 +224,27 @@ default_avatar_file_url = ""
     target = "_self"
 
 [[UI.header_links]]
+    name = "NER lab"
+    display_name = "NER lab"
+    icon_url = "/public/icons/ner.svg"
+    url = "/pages/ner"
+    target = "_self"
+
+[[UI.header_links]]
+    name = "Trace explorer"
+    display_name = "Trace explorer"
+    icon_url = "/public/icons/traces.svg"
+    url = "/pages/traces"
+    target = "_self"
+
+[[UI.header_links]]
+    name = "Prompts"
+    display_name = "Prompts"
+    icon_url = "/public/icons/prompts.svg"
+    url = "/pages/prompts"
+    target = "_self"
+
+[[UI.header_links]]
     name = "על המערכת"
     display_name = "על המערכת"
     icon_url = "/public/icons/about.svg"
