@@ -67,8 +67,11 @@ create table marts.fct_vote as select * from (values
      'הצעת חוק א - קריאה ראשונה'::text, ''::text, 'התקבלה'::text, 59, 57, 0),
     (2, '2025-03-24 10:00', 50, 900, 2, 'סעיף 1', 'הסתייגות', 'נדחתה', 52, 66, 0),
     (3, '2025-03-24 11:00', 50, 900, 3, 'הצעת חוק א - קריאה שלישית', '', 'התקבלה', 66, 52, 0),
-    (4, '2025-03-24 12:00', 50, 901, 4, 'הצעת חוק ב', '', 'התקבלה', 60, 50, 0),
-    (5, '2025-03-24 13:00', 50, 901, 5, 'סעיף 9', '', 'התקבלה', 66, 52, 0))
+    -- like the 2025 budget law: the whole-bill vote has a date without a time (00:00) and no
+    -- subject; the section votes of the same session come later in time
+    (4, '2025-03-24 00:00', 50, 901, 114, 'הצעת חוק ב', '', 'התקבלה', 66, 52, 0),
+    (5, '2025-03-24 13:00', 50, 901, 114, 'הצעת חוק ב', 'סעיף 9', 'התקבלה', 66, 52, 0),
+    (6, '2025-03-24 13:05', 50, 903, 1, 'הצעת חוק ג', 'סעיף 2', 'התקבלה', 61, 50, 0))
     as t (vote_id, vote_datetime, plenum_session_id, item_id, ordinal, vote_title,
           vote_subject, vote_status_desc, n_for, n_against, n_abstain);
 create table marts.fct_vote_result as select * from (values
@@ -149,9 +152,11 @@ def test_bill_votes_finds_the_final_vote(marts):
     assert final["basis"] == "marked third reading"
     assert {r["faction_name"] for r in final["by_faction"]} == {"הליכוד", "יש עתיד"}
     assert len(result["evidence"]) == 2
-    unmarked = bill_votes(901)["final_vote"]  # no third-reading mark, last vote a section
-    assert unmarked["vote_id"] == 5 and "does not mark" in unmarked["basis"]
-    assert "סעיף 9" in unmarked["basis"]
+    whole = bill_votes(901)["final_vote"]  # unmarked: the whole-bill vote, not the later section
+    assert whole["vote_id"] == 4 and whole["basis"].startswith("the vote on the whole bill")
+    section = bill_votes(903)["final_vote"]  # only a section vote: said so
+    assert section["vote_id"] == 6 and "does not mark" in section["basis"]
+    assert "סעיף 2" in section["basis"]
 
 
 def test_agenda_breakdown_counts_a_committees_agenda(marts):

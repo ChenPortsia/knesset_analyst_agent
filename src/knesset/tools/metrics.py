@@ -43,18 +43,22 @@ def metric(
 
 def stage(vote: dict) -> str:
     text = f"{vote.get('vote_title') or ''} {vote.get('vote_subject') or ''}"
-    return next((s for pattern, s in STAGES if re.search(pattern, text)), "other")
+    found = next((s for pattern, s in STAGES if re.search(pattern, text)), None)
+    # no subject: a vote on the bill as a whole, not on a section or reservation
+    return found or ("whole bill" if not (vote.get("vote_subject") or "").strip() else "other")
 
 
 @tool
 def bill_votes(bill_id: int) -> dict:
     """Every plenum vote on a bill in time order, each with its reading stage as far as the title
-    and subject show it (preliminary, first, second = sections and reservations, third, or
-    other), and how each faction voted in the final vote: the last vote marked third reading,
-    else the bill's last vote (`final_vote.basis` says which, and when it names a section)."""
+    and subject show it (preliminary, first, second = sections and reservations, third, whole
+    bill = no subject, or other), and how each faction voted in the final vote: the last vote
+    marked third reading; else the vote on the whole bill in the bill's last session; else the
+    last vote (`final_vote.basis` says which). Some votes carry a date without a time
+    (00:00), so time order alone does not find the final vote."""
     votes, votes_sql = query(
-        """select v.vote_id, v.vote_datetime, ps.knesset_num, v.vote_title, v.vote_subject,
-                  v.vote_status_desc, v.n_for, v.n_against, v.n_abstain
+        """select v.vote_id, v.vote_datetime, v.plenum_session_id, ps.knesset_num, v.vote_title,
+                  v.vote_subject, v.vote_status_desc, v.n_for, v.n_against, v.n_abstain
            from marts.fct_vote v join marts.fct_plenum_session ps using (plenum_session_id)
            where v.item_id = %(b)s order by v.vote_datetime, v.ordinal""",
         {"b": bill_id},
@@ -64,14 +68,22 @@ def bill_votes(bill_id: int) -> dict:
     for v in votes:
         v["stage"] = stage(v)
     third = [v for v in votes if v["stage"] == "third"]
-    final = (third or votes)[-1]
+    last_session = votes[-1]["plenum_session_id"]
+    whole = [v for v in votes if v["stage"] == "whole bill"
+             and v["plenum_session_id"] == last_session]  # fmt: skip
     if third:
-        basis = "marked third reading"
+        final, basis = third[-1], "marked third reading"
+    elif whole:
+        final = max(whole, key=lambda v: v["vote_id"])
+        basis = ("the vote on the whole bill (no section or reservation) in its last session; "
+                 "the data does not label it third reading")  # fmt: skip
     else:
+        final = votes[-1]
         basis = "the bill's last vote; the data does not mark its third reading"
         if final["stage"] == "second":
-            basis += (f"; it names a section or reservation ({final['vote_title']}), so it "
-                      "may be a second-reading vote")  # fmt: skip
+            named = final["vote_subject"] or final["vote_title"]
+            basis += (f"; it names a section or reservation ({named}), so it may be a "
+                      "second-reading vote")  # fmt: skip
     by_faction, faction_sql = query(
         """select faction_name, result_desc, count(*) as mks from marts.fct_vote_result
            where vote_id = %(v)s and result_desc in ('בעד', 'נגד', 'נמנע')

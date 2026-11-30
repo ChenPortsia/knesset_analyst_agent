@@ -429,7 +429,7 @@
 - Tests: 138 (both fixes), run here against a local Postgres 16 + pgvector 0.8.
 
 **Open**
-- The 2025 budget law's votes on the Mac: titles never mark the third reading (the last votes are "סעיף 9", reservations…), and vote ids and times are not in the same order. Vote 43638 (dated 2025-03-24, 66–52) may be the whole-law vote; check its title before changing the rule. `bill_votes` now says the last vote is not marked.
+- Fixed (30 Nov 2026): the 2025 budget law's final vote is 43638 — no subject (the bill as a whole), 66–52, in the same plenum session as the section votes, with a date but no time (00:00), so time order put it first. `bill_votes` now takes a vote marked third reading; else the vote on the whole bill (no subject) in the bill's last session; else the last vote, saying so. `ordinal` is the agenda item's position (repeats), not the vote's.
 - Model overrides in `eval/configs.yaml` do not reach a remote agent: it uses its own `agents.yaml`.
 - The card's URL is the host-side one (`--public-url`), for an orchestrator running natively; an orchestrator inside docker would need the service names.
 
