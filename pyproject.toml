@@ -65,3 +65,13 @@ pythonpath = ["tests"]
 
 [tool.jupytext]
 formats = "ipynb,py:percent"
+
+# Linux images (scheduler, ui, researcher) run torch on CPU: the CPU wheels skip ~3 GB of CUDA
+# libraries. The Mac keeps PyPI's torch (Apple GPU).
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
