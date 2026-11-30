@@ -12,15 +12,19 @@ from collections.abc import AsyncIterator, Callable, Iterator
 from typing import Any
 
 import chainlit as cl
+from chainlit.auth import get_current_user
+from chainlit.data import get_data_layer
 from chainlit.data.chainlit_data_layer import ChainlitDataLayer
 from chainlit.input_widget import Select, TextInput
+from chainlit.server import app as server
 from chainlit.utils import utc_now
+from fastapi import Depends, HTTPException, Response
 
 from knesset import tracing
 from knesset.agents.graph import ask, build, persistence
 from knesset.config import settings
 from knesset.db import connect
-from knesset.ui import render, users
+from knesset.ui import files, render, users
 
 ALL = "all"
 DOC_TYPES = {"all": ALL, "committee protocols": "committee_session",
@@ -41,7 +45,31 @@ def graph() -> Any:
 
 @cl.data_layer
 def data_layer() -> ChainlitDataLayer:
-    return ChainlitDataLayer(f"{settings().dsn('ui_app')}?search_path=app")
+    # element contents in app.files: a reopened conversation shows its panels and tables again
+    return ChainlitDataLayer(f"{settings().dsn('ui_app')}?search_path=app",
+                             storage_client=files.PostgresStorage())  # fmt: skip
+
+
+CURRENT_USER = Depends(get_current_user)
+
+
+async def serve_file(object_key: str, user: Any = CURRENT_USER) -> Response:
+    """An element file, for the owner of its conversation only (404 for anyone else)."""
+    thread_id, layer = files.thread_of(object_key), get_data_layer()
+    if not (user and thread_id and layer):
+        raise HTTPException(404)
+    try:
+        owner = await layer.get_thread_author(thread_id)
+    except ValueError:
+        owner = None
+    found = await asyncio.to_thread(files.read, object_key) if owner == user.identifier else None
+    if not found:
+        raise HTTPException(404)
+    return Response(found[0], media_type=found[1], headers={"Cache-Control": "private"})
+
+
+server.add_api_route(files.PREFIX + "{object_key:path}", serve_file, methods=["GET"])
+server.router.routes.insert(0, server.router.routes.pop())  # ahead of Chainlit's catch-all page
 
 
 @cl.password_auth_callback

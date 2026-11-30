@@ -197,3 +197,33 @@ def test_each_user_sees_only_their_threads(db):
     assert [t["id"] for t in mine] == ["ta"] and [t["id"] for t in theirs] == ["tb"]
     assert users.trace_of("run-ta") == "t9" and users.trace_of("s-ta") == "abc"
     assert users.trace_of("nothing") is None
+
+
+def test_element_files_are_kept_and_served_only_to_the_owner(db, monkeypatch):
+    from fastapi import HTTPException
+
+    from knesset.ui import app, files
+
+    store = files.PostgresStorage()
+    key = "threads/t1/files/e1"
+    saved = asyncio.run(store.upload_file(key, "#### [1]\n\nשלום", "text/plain"))
+    assert saved["url"] == "/files/threads/t1/files/e1"
+    assert files.read(key) == ("#### [1]\n\nשלום".encode(), "text/plain")
+    assert files.thread_of(key) == "t1" and files.thread_of("files/e1") is None
+
+    class Layer:
+        async def get_thread_author(self, thread_id):
+            if thread_id != "t1":
+                raise ValueError("no thread")
+            return "dana@example.com"
+
+    monkeypatch.setattr(app, "get_data_layer", lambda: Layer())
+    owner, other = User(identifier="dana@example.com"), User(identifier="eve@example.com")
+    response = asyncio.run(app.serve_file(key, owner))
+    assert response.body == "#### [1]\n\nשלום".encode() and response.media_type == "text/plain"
+    for bad_key, user in ((key, other), ("files/e1", owner), ("threads/t9/files/e1", owner),
+                          (key, None)):  # fmt: skip
+        with pytest.raises(HTTPException):
+            asyncio.run(app.serve_file(bad_key, user))
+    asyncio.run(store.delete_file(key))
+    assert files.read(key) is None

@@ -475,7 +475,7 @@
 
 **Open**
 - To do on the Mac: real questions in the UI, two users with separate histories, notebook 09 with Phoenix.
-- Element contents (side panels, tables) are not stored without a Chainlit storage client; a resumed thread keeps the answer with its source list and steps, not the panels.
+- Fixed (30 Nov 2026): element contents (source panels, tables, CSV, charts) are stored in `app.files` through a Chainlit storage client (`ui/files.py`, migration `009_files_app.sql`), so a reopened conversation shows them again; `/files/<key>` serves a file only to the owner of its thread (404 otherwise). Checked live: a reopened thread shows the chunk panel, table and CSV. The files are in the backups with the rest of the database.
 - With parallel agents, tool calls are shown only when one agent is running (the stream does not say which task a tool call belongs to); remote (A2A) agents show their result, not their tool calls.
 - The answer arrives whole (the writer returns structured JSON); steps stream.
 
