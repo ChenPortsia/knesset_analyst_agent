@@ -492,6 +492,8 @@
 
 - First backup on the Mac (30 Nov 2026) crashed Postgres: "No space left on device" — Docker Desktop's virtual disk (database volume, images, build cache) was full after the image builds; the Mac had 526 GB free. Fixes: the guide sizes Docker's disk (≥ 3× the database + images) and lists the safe cleanups; `knesset backup` checks free space before dumping and removes a half-written folder on failure.
 
+- First full backup on the Mac (30 Nov 2026), after freeing Docker's disk: 4.30 GB for a 20 GB database volume, 33 minutes (`pg_dump -Fc`).
+
 **Open (the user, on the home server)**
 - Run the guide: restore tested on the new machine, nightly job, UI and A2A agents running there, two friends logged in remotely, weekly backups seen in notebook 12.
 
