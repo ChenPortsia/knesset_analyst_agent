@@ -145,6 +145,7 @@ def test_metric_values_and_filters(marts):
 
 def test_bill_votes_finds_the_final_vote(marts):
     result = bill_votes(900)
+    assert result["bill_name"] == "חוק א" and "b.bill_name" in result["evidence"][0]["ref"]
     assert result["n_votes"] == 3 and result["second_reading_votes"]["count"] == 1
     assert [v["stage"] for v in result["votes"]] == ["first", "third"]
     final = result["final_vote"]

@@ -57,9 +57,11 @@ def bill_votes(bill_id: int) -> dict:
     last vote (`final_vote.basis` says which). Some votes carry a date without a time
     (00:00), so time order alone does not find the final vote."""
     votes, votes_sql = query(
-        """select v.vote_id, v.vote_datetime, v.plenum_session_id, ps.knesset_num, v.vote_title,
-                  v.vote_subject, v.vote_status_desc, v.n_for, v.n_against, v.n_abstain
+        """select v.vote_id, v.vote_datetime, v.plenum_session_id, ps.knesset_num, b.bill_name,
+                  v.vote_title, v.vote_subject, v.vote_status_desc, v.n_for, v.n_against,
+                  v.n_abstain
            from marts.fct_vote v join marts.fct_plenum_session ps using (plenum_session_id)
+           left join marts.fct_bill b on b.bill_id = v.item_id
            where v.item_id = %(b)s order by v.vote_datetime, v.ordinal""",
         {"b": bill_id},
     )
@@ -95,6 +97,7 @@ def bill_votes(bill_id: int) -> dict:
     shown = [v for v in rest if v["stage"] != "second"][-29:] + [final]  # sections: counted
     return {
         "bill_id": bill_id,
+        "bill_name": votes[0]["bill_name"],  # in the cited SQL too: the name goes with the id
         "n_votes": len(votes),
         "second_reading_votes": {"count": len(second), "first": second[0]["vote_datetime"],
                                  "last": second[-1]["vote_datetime"]} if second else None,
