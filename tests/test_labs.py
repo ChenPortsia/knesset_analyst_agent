@@ -96,3 +96,20 @@ def test_conversations_show_each_sub_agent():
     assert titles == ["t1 · analyst · $0.002", "checker", "first draft", "revised draft"]
     assert out[0][1] == "count bills" and "**metric**" in out[0][2] and "3 bills" in out[0][2]
     assert "[unsupported] x" in out[1][2]
+
+
+def test_the_agent_map_comes_from_the_code_and_every_tool_has_hebrew():
+    from knesset.tools.lc import AGENT_TOOLS
+
+    m = labs.agent_map()
+    shown = [m["orchestrator"], *m["specialists"], m["writer"], m["verifier"]]
+    for box in shown:
+        assert box["name"] and box["role"] and box["model"]
+        assert [t["name"] for t in box["tools"]] == [f.__name__ for f in
+                                                     AGENT_TOOLS.get(box["id"], [])]  # fmt: skip
+    he = labs.hebrew()
+    names = {f.__name__ for fns in AGENT_TOOLS.values() for f in fns}
+    assert names <= set(he["tools"]), names - set(he["tools"])  # a new tool needs a Hebrew line
+    assert set(AGENT_TOOLS) <= set(he["agents"])
+    tools = labs.tools_he()
+    assert set(tools["כלי"]) == names and "על המערכת" in labs.ABOUT.read_text(encoding="utf-8")

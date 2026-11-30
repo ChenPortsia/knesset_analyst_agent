@@ -1,8 +1,10 @@
 # How the Knesset analyst agent is built
 
 One question goes through an **orchestrator graph** (LangGraph). The orchestrator plans,
-hands tasks to **specialist agents**, writes a cited answer from their findings, and has it
-**checked** before you see it. Every step is traced in Phoenix and Langfuse.
+hands tasks to **specialist agents**, a writer drafts a cited answer from their findings, and a
+checker verifies it before you see it. Every step is traced in Phoenix and Langfuse (and
+LangSmith when configured). A Hebrew description for users: `docs/about.he.md` (shown in the
+UI's "על המערכת" tab).
 
 ## The flow of one question
 
@@ -10,21 +12,42 @@ hands tasks to **specialist agents**, writes a cited answer from their findings,
 flowchart LR
     Q([Question]) --> P[Plan<br/><i>orchestrator · Sonnet</i>]
     P -->|unclear: interrupt| C([Ask the user]) -->|resume| P
-    P --> D{{Delegate<br/>parallel where independent}}
-    D --> A[Analyst<br/><i>SQL on marts · Sonnet</i>]
-    D --> R[Researcher<br/><i>search texts · Sonnet</i>]
-    D --> S[Summarizer<br/><i>themes · Opus</i>]
-    A & R & S -->|findings + evidence| W[Draft<br/><i>orchestrator · Sonnet</i>]
+    P --> D{{Dispatch<br/>parallel where independent}}
+    D --> A[Analyst<br/><i>metrics, SQL · Haiku</i>]
+    D --> R[Researcher<br/><i>protocol search · Haiku</i>]
+    D --> S[Summarizer<br/><i>main arguments · Haiku</i>]
+    A & R & S -->|findings + evidence| W[Draft<br/><i>writer · Haiku</i>]
     W --> V{Verify}
-    V -->|all sources SQL:<br/>numbers checked in code| F([Answer + sources])
+    V -->|all sources SQL or calc:<br/>numbers checked in code| F([Answer + sources])
     V -->|otherwise| H[Verifier<br/><i>Haiku</i>]
     H -->|pass| F
-    H -->|unsupported claims| RV[Revise<br/><i>no new search</i>] --> F
+    H -->|unsupported claims| RV[Revise<br/><i>writer, no new search</i>] --> F
     H -->|missing information<br/>once, if budget left| P
 ```
 
 **Limits per question:** $0.50, 12 agent turns, 150 s. When one is hit, the answer says
 what it has and that it stopped.
+
+## The agents and their tools
+
+Each specialist is a LangChain `create_agent` subgraph with the tools in
+`src/knesset/tools/lc.py` (`AGENT_TOOLS`); models and effort in
+`src/knesset/agents/agents.yaml`. The UI's "על המערכת" tab draws the same picture from the code
+(`ui/labs.py` `agent_map()`, `public/elements/AgentMap.jsx`), with a Hebrew line per agent
+and tool (`ui/agents_he.yaml`; a test fails when a tool has none).
+
+```mermaid
+flowchart TB
+    O["<b>Orchestrator</b> · Sonnet<br/>plans, resolves names<br/><code>resolve_entity</code>"]
+    O --> AN & RE & SU
+    AN["<b>Analyst</b> · Haiku<br/><code>metric · bill_votes · agenda_breakdown<br/>compare_sessions · sql_query · describe_schema<br/>compute · resolve_entity · make_chart</code>"]
+    RE["<b>Researcher</b> · Haiku<br/><code>search_text · get_document · facets<br/>share_of_words · top_participants<br/>compute · resolve_entity</code>"]
+    SU["<b>Summarizer</b> · Haiku<br/><code>search_text · facets · share_of_words<br/>get_document_summary · get_document</code>"]
+    AN & RE & SU -->|findings with evidence| WR["<b>Writer</b> · Haiku, effort low<br/>draft and revise"]
+    WR --> VE["<b>Verifier</b> · Haiku<br/><code>get_chunks · rerun_sql</code><br/>+ numbers checked in code"]
+    AN -. "A2A (optional)" .- X[(agent-analyst)]
+    RE -. "A2A (optional)" .- Y[(agent-researcher)]
+```
 
 ## The layers underneath
 
@@ -37,7 +60,7 @@ flowchart TB
       T1[search_text · get_document · get_chunks]
       T2[facets · share_of_words · get_document_summary]
       T3[metric · bill_votes · sql_query · describe_schema · make_chart]
-      T5[top_participants · compute]
+      T5[agenda_breakdown · compare_sessions · top_participants · compute]
       T4[resolve_entity · rerun_sql]
     end
     subgraph Retrieval["search.py"]
@@ -110,7 +133,32 @@ flowchart LR
 - Before each question: the daily cap and the monthly budget (`app.usage`); after it, the usage is added. The admin's alert (all users, a month) is a log warning; `/admin` shows usage and feedback.
 - Feedback (thumbs and a comment) goes to `app.feedback` with the trace id of the rated answer.
 - Traces carry `ui-<user number>`, never the email.
-- Hebrew: `public/rtl.css` gives each paragraph the direction of its first letter.
+- Hebrew: `public/rtl.css` gives each paragraph the direction of its first letter; the README
+  page has a Hebrew version (`chainlit_he-IL.md`) for Hebrew browsers.
+- Element contents (source panels, tables, charts) are kept in `app.files` (`ui/files.py`) and
+  served only to the conversation's owner, so reopened conversations show them.
+
+**Tabs** (Chainlit chat profiles; their data in `ui/labs.py`, plain functions):
+
+| Tab | Shows |
+|---|---|
+| Ask | the agents; a live diagram of the flow in the side panel (`AgentFlow.jsx`, fed by `render.Flow` from the graph's stream); "show internals" adds each sub-agent's task, tool calls, findings, the checker and the drafts |
+| Retrieval lab | a search stage by stage: keyword and vector rankings, RRF fusion, reranking, passages with neighbours, time per stage |
+| Data & loading | freshness, coverage per Knesset, last run per pipeline step, last sync per source table, largest tables |
+| Semantic layer + tools | metrics, glossary and routes; run a metric or tool and see its SQL and result |
+| Under the hood | models and effort, local/A2A, remembered entities, latest eval report, a checker demo |
+| על המערכת | the agents-and-tools diagram, what each tool does, and the Hebrew description of the data and the flow |
+
+## Operations
+
+- **Nightly refresh:** `knesset daily` (`make refresh`; the `scheduler` container at 03:30):
+  sync → dbt → registry → extract → chunk → embed, links, structure, NER → dbt committee
+  profiles. Each step is its own process; a failed step blocks only the steps that need it.
+- **Alerts:** a failed nightly step and the UI's monthly cost alert go to the admin by email
+  and/or Telegram (`alert.py`, `ALERT_*` in `.env`).
+- **Backups:** `knesset backup` (weekly from the scheduler, `make backup`): `pg_dump` of both
+  databases, a row-count manifest, the `.env` names; `knesset restore` checks the counts.
+  Deployment to the home server: `deploy/home-server.md`.
 
 ## What runs where
 
@@ -158,6 +206,10 @@ flowchart LR
 | Tools per agent | `src/knesset/tools/lc.py` (`AGENT_TOOLS`) |
 | **Semantic layer** | `src/knesset/semantic.yaml` (glossary, entities, metrics, routes); `knesset/semantic.py` |
 | Models and effort | `src/knesset/agents/agents.yaml` |
+| UI, its tabs and their data | `src/knesset/ui/app.py`, `ui/labs.py`, `ui/render.py`; custom elements `public/elements/AgentFlow.jsx`, `AgentMap.jsx` |
+| Hebrew descriptions | `docs/about.he.md` (data, flow, reliability), `src/knesset/ui/agents_he.yaml` (agents and tools), `chainlit_he-IL.md` (README) |
+| Committee metadata | dbt `marts.fct_committee_session_profile`, `marts.fct_committee_profile` |
+| Nightly refresh, alerts, backups | `src/knesset/daily.py`, `alert.py`, `backup.py`; `deploy/crontab` |
 | Limits | `.env` (`AGENT_MAX_COST_USD`, `AGENT_MAX_STEPS`, `AGENT_TIMEOUT_S`) |
 
 ## Safeguards against wrong answers

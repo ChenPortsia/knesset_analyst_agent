@@ -5,6 +5,7 @@ and what runs under the hood."""
 import json
 import shlex
 import time
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
@@ -212,5 +213,49 @@ def jsonable(result: dict) -> str:
     return json.dumps(result, ensure_ascii=False, default=str, indent=1)[:6000]
 
 
-__all__ = ["checker_drafts", "data_overview", "retrieval", "run_command",
+__all__ = ["agent_map", "checker_drafts", "tools_he", "data_overview", "retrieval", "run_command",
            "semantic_catalog", "under_hood"]  # fmt: skip
+
+
+HEBREW = Path(__file__).with_name("agents_he.yaml")
+ABOUT = Path(__file__).resolve().parents[3] / "docs" / "about.he.md"
+
+
+def hebrew() -> dict:
+    return yaml.safe_load(HEBREW.read_text(encoding="utf-8"))
+
+
+def agent_map() -> dict:
+    """The agents and their tools for the diagram (public/elements/AgentMap.jsx), from the code:
+    the tools each agent has (tools/lc.py), its model and effort (agents.yaml), where it runs
+    (local or A2A), with the Hebrew names and roles (agents_he.yaml)."""
+    from knesset.tools.lc import AGENT_TOOLS
+
+    he, config = hebrew(), agents()
+
+    def box(agent: str) -> dict:
+        c = config.get(agent, {})
+        c = c if isinstance(c, dict) else {"model": c}
+        about = he["agents"][agent]
+        return {"id": agent, "name": about["name"], "role": about["role"],
+                "model": c.get("model", "").replace("claude-", ""), "effort": c.get("effort", ""),
+                "mode": render.mode(agent),
+                "tools": [{"name": f.__name__, "about": he["tools"][f.__name__]}
+                          for f in AGENT_TOOLS.get(agent, [])]}  # fmt: skip
+
+    return {"orchestrator": box("orchestrator"),
+            "specialists": [box(a) for a in ("analyst", "researcher", "summarizer")],
+            "writer": box("writer"), "verifier": box("verifier")}  # fmt: skip
+
+
+def tools_he() -> pd.DataFrame:
+    """Every tool, the agents that use it, and what it does (in Hebrew)."""
+    from knesset.tools.lc import AGENT_TOOLS
+
+    used: dict[str, list[str]] = {}
+    for agent, fns in AGENT_TOOLS.items():
+        for f in fns:
+            used.setdefault(f.__name__, []).append(hebrew()["agents"][agent]["name"])
+    tools = hebrew()["tools"]
+    return pd.DataFrame([{"כלי": name, "סוכנים": ", ".join(who), "מה הוא עושה": tools[name]}
+                         for name, who in used.items()])  # fmt: skip

@@ -481,6 +481,12 @@
 - **Under the hood:** models and effort per agent, local/a2a, `agents.yaml`, the user's remembered entities, the latest eval report, and a checker demo (three drafts of one SQL fact, ~$0.003, counted in the user's usage).
 - Checked live with the fake models: all tabs, the diagram updating, the internals; layout fixed on the way (one message per table, Chainlit's CSS lacks Tailwind colour classes, English-first lines for direction). Tests: 173.
 
+**Agents diagram and Hebrew descriptions (30 Nov 2026, the user)**
+- New tab **על המערכת**: a diagram of the agents and their tools (`public/elements/AgentMap.jsx`, props from `labs.agent_map()`): built from the code (`AGENT_TOOLS`, `agents.yaml`, local/A2A), with each agent's Hebrew name and role and each tool's Hebrew description on hover (`ui/agents_he.yaml`); then a Hebrew table of every tool (who uses it, what it does), and `docs/about.he.md` — the data (sources, processing, nightly refresh), how an answer is built, why the answers can be trusted, the tabs.
+- `chainlit_he-IL.md`: the README in Hebrew for Hebrew browsers.
+- Docs: `docs/architecture.md` — the flow diagram brought up to date (Haiku specialists and writer), a new agents-and-tools diagram, the UI tabs, operations (nightly refresh, alerts, backups), where things live; module docstrings (`ui/app.py`, `ui/render.py`, `ui/labs.py`, `tools/lc.py`).
+- A test fails when a tool or agent in the code has no Hebrew description. Tests: 174.
+
 **Open**
 - To do on the Mac: real questions in the UI, two users with separate histories, notebook 09 with Phoenix.
 - Fixed (30 Nov 2026): element contents (source panels, tables, CSV, charts) are stored in `app.files` through a Chainlit storage client (`ui/files.py`, migration `009_files_app.sql`), so a reopened conversation shows them again; `/files/<key>` serves a file only to the owner of its thread (404 otherwise). Checked live: a reopened thread shows the chunk panel, table and CSV. The files are in the backups with the rest of the database.

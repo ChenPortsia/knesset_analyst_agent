@@ -1,6 +1,7 @@
-"""What the UI shows for an answer, as plain data (no Chainlit here, so it is testable): agent
-step labels, source panels (a chunk with its neighbors, SQL, a calculation), result tables and
-chart specs."""
+"""What the UI shows, as plain data (no Chainlit here, so it is testable): agent step labels,
+source panels (a chunk with its neighbors, SQL, a calculation), result tables and chart specs,
+the live flow diagram's state (`Flow`, fed by the graph's stream) and the sub-agent
+conversations shown with "show internals" (`conversations`)."""
 
 import json
 import time

@@ -22,6 +22,7 @@ from knesset.tools.summary import get_document_summary
 from knesset.tools.verify import get_chunks, rerun_sql
 
 # The orchestrator's plan / delegate / ask_user / finish are steps of the graph (agents/graph.py).
+# A new tool also needs a Hebrew line in ui/agents_he.yaml (the UI's agents diagram; a test checks).
 AGENT_TOOLS: dict[str, list[Callable[..., dict]]] = {
     "orchestrator": [resolve_entity],
     "analyst": [

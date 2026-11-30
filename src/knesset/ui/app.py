@@ -1,6 +1,11 @@
 """The Chainlit UI (PLAN.md §8): password login, chat with the agents' steps streamed, sources
 with their neighbors, tables, charts and CSV, filters, feedback with the trace, history per
-user, limits, and an admin view (`/admin`).
+user (element files in app.files), limits, and an admin view (`/admin`).
+
+Tabs (chat profiles): Ask — the agents, with a live flow diagram in the side panel
+(public/elements/AgentFlow.jsx) and a "show internals" switch; Retrieval lab, Data & loading,
+Semantic layer + tools, Under the hood, and על המערכת (the agents and tools diagram,
+public/elements/AgentMap.jsx, and the Hebrew description) — their data comes from ui/labs.py.
 
 Run: `uv run --extra embed chainlit run src/knesset/ui/app.py` (or `make ui`)."""
 
@@ -30,8 +35,9 @@ ALL = "all"
 DOC_TYPES = {"all": ALL, "committee protocols": "committee_session",
              "plenum protocols": "plenum_session", "bills": "bill"}  # fmt: skip
 _graph: dict[str, Any] = {}
-ASK, RETRIEVAL, DATA, SEMANTIC, HOOD = ("Ask", "Retrieval lab", "Data & loading",
-                                        "Semantic layer + tools", "Under the hood")  # fmt: skip
+ASK, RETRIEVAL, DATA, SEMANTIC, HOOD, ABOUT = (
+    "Ask", "Retrieval lab", "Data & loading", "Semantic layer + tools", "Under the hood",
+    "על המערכת")  # fmt: skip
 
 
 TAB_INFO = {  # tab: (description, [(starter label, message)])
@@ -56,6 +62,9 @@ TAB_INFO = {  # tab: (description, [(starter label, message)])
     ]),
     HOOD: ("Models, memory, checks and evals.", [
         ("What runs where", "show"), ("Checker demo (~$0.003)", "checker demo"),
+    ]),
+    ABOUT: ("הסוכנים, הכלים והנתונים — בעברית.", [
+        ("תרשים הסוכנים והכלים", "תרשים"), ("הנתונים ואיך נבנית תשובה", "הסבר"),
     ]),
 }  # fmt: skip
 
@@ -494,4 +503,15 @@ async def checker_demo(user: cl.User) -> None:
     ).send()
 
 
-TABS = {RETRIEVAL: retrieval_tab, DATA: data_tab, SEMANTIC: semantic_tab, HOOD: hood_tab}
+async def about_tab(text: str, user: cl.User) -> None:
+    """The agents and their tools as a diagram built from the code, what each tool does, and
+    the data and how an answer is built — in Hebrew."""
+    m = await asyncio.to_thread(labs.agent_map)
+    await cl.Message("**הסוכנים והכלים שלהם**", elements=[
+        cl.CustomElement(name="AgentMap", props=m, display="inline")]).send()  # fmt: skip
+    await tables([("הכלים — מי משתמש בכל כלי ומה הוא עושה", labs.tools_he())])
+    await cl.Message(labs.ABOUT.read_text(encoding="utf-8")).send()
+
+
+TABS = {RETRIEVAL: retrieval_tab, DATA: data_tab, SEMANTIC: semantic_tab, HOOD: hood_tab,
+        ABOUT: about_tab}  # fmt: skip
