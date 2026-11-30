@@ -15,7 +15,7 @@ import chainlit as cl
 from chainlit.auth import get_current_user
 from chainlit.data import get_data_layer
 from chainlit.data.chainlit_data_layer import ChainlitDataLayer
-from chainlit.input_widget import Select, TextInput
+from chainlit.input_widget import Select, Switch, TextInput
 from chainlit.server import app as server
 from chainlit.utils import utc_now
 from fastapi import Depends, HTTPException, Response
@@ -24,12 +24,49 @@ from knesset import tracing
 from knesset.agents.graph import ask, build, persistence
 from knesset.config import settings
 from knesset.db import connect
-from knesset.ui import files, render, users
+from knesset.ui import files, labs, render, users
 
 ALL = "all"
 DOC_TYPES = {"all": ALL, "committee protocols": "committee_session",
              "plenum protocols": "plenum_session", "bills": "bill"}  # fmt: skip
 _graph: dict[str, Any] = {}
+ASK, RETRIEVAL, DATA, SEMANTIC, HOOD = ("Ask", "Retrieval lab", "Data & loading",
+                                        "Semantic layer + tools", "Under the hood")  # fmt: skip
+
+
+TAB_INFO = {  # tab: (description, [(starter label, message)])
+    ASK: ("Ask the agents.", [
+        ("Bills passed in Knesset 25", "כמה הצעות חוק עברו בכנסת ה-25?"),
+        ("Finance Committee topics", "תעשה לי פילוח, על איזה נושאים מדברים בוועדת הכספים?"),
+        ("Factions on the 2025 budget",
+         "How did the factions vote on the 2025 state budget law?"),
+        ("Who chaired sessions", "In how many committee sessions in the 25th Knesset did "
+                                 "someone other than the official chair run the session?"),
+    ]),
+    RETRIEVAL: ("A search, stage by stage.", [
+        ("יוקר המחיה", "יוקר המחיה"), ("גיוס חרדים", "גיוס חרדים לצה\"ל"),
+        ("Construction waste", "פסולת בניין והטמנה"), ("Hostages", "החטופים בעזה"),
+    ]),
+    DATA: ("The data and how it is loaded.", [("Show the overview", "overview")]),
+    SEMANTIC: ("Metrics, the glossary and the tools.", [
+        ("The catalog", "catalog"),
+        ("Passed bills by initiator", "bills_passed by=initiator knesset=25 limit=5"),
+        ("Sessions by who chaired", "compare_sessions by=official knesset=25"),
+        ("Resolve a name", 'resolve_entity name="ועדת הכספים"'),
+    ]),
+    HOOD: ("Models, memory, checks and evals.", [
+        ("What runs where", "show"), ("Checker demo (~$0.003)", "checker demo"),
+    ]),
+}  # fmt: skip
+
+
+@cl.set_chat_profiles
+async def profiles(user: cl.User | None = None) -> list[cl.ChatProfile]:
+    """The UI's tabs: the agent, and four views of how its parts work."""
+    return [cl.ChatProfile(name=tab, markdown_description=about, default=tab == ASK,
+                           starters=[cl.Starter(label=label, message=message)
+                                     for label, message in starters])
+            for tab, (about, starters) in TAB_INFO.items()]  # fmt: skip
 
 
 def graph() -> Any:
@@ -103,6 +140,8 @@ async def show_settings() -> None:
         TextInput(id="date_from", label="From (YYYY-MM-DD)", initial=""),
         TextInput(id="date_to", label="To (YYYY-MM-DD)", initial=""),
         Select(id="doc_type", label="Documents", values=list(DOC_TYPES), initial_value=ALL),
+        Switch(id="internals", label="Show internals: each sub-agent's task, tool calls and "
+                                     "findings, the checker and the drafts", initial=False),
     ]).send()  # fmt: skip
 
 
@@ -124,7 +163,8 @@ def filters(values: dict, names: dict[str, str]) -> dict:
 @cl.on_chat_start
 async def start() -> None:
     cl.user_session.set("filters", {})
-    await show_settings()
+    if cl.user_session.get("chat_profile", ASK) == ASK:
+        await show_settings()
 
 
 @cl.on_chat_resume
@@ -136,6 +176,7 @@ async def resume(thread: dict) -> None:
 @cl.on_settings_update
 async def settings_update(values: dict) -> None:
     cl.user_session.set("filters", filters(values, cl.user_session.get("committees") or {}))
+    cl.user_session.set("internals", bool(values.get("internals")))
 
 
 async def in_thread(make: Callable[[], Iterator]) -> AsyncIterator:
@@ -168,7 +209,18 @@ async def run(question: str, resume: str | None, user: cl.User) -> dict:
     user_id = f"ui-{user.metadata['user_id']}"
     stream = in_thread(lambda: ask(question, user_id=user_id, thread_id=thread_id,
                                    filters=ui_filters, graph=graph(), resume=resume))  # fmt: skip
+    flow = render.Flow()
+    diagram = cl.CustomElement(name="AgentFlow", props=flow.props(), display="side")
+    await cl.Message("Live view of the agents: AgentFlow", elements=[diagram]).send()
+    plan, drafts = [], []
     async for node, update in stream:
+        if flow.apply(node, update):
+            diagram.props = flow.props()
+            await diagram.update()
+        if node == "plan":
+            plan = update.get("plan", plan)
+        elif node in ("draft", "revise") and update.get("draft"):
+            drafts.append(update["draft"])
         if node == "done":
             done = update
         elif node == "error":
@@ -194,6 +246,7 @@ async def run(question: str, resume: str | None, user: cl.User) -> dict:
         elif line := render.step_lines(node, update):
             async with cl.Step(name=f"orchestrator · {node}", type="llm", show_input=False) as s:
                 s.output = line
+    done["plan"], done["drafts"] = plan, drafts
     return done
 
 
@@ -220,6 +273,13 @@ async def message(msg: cl.Message) -> None:
     if msg.content.strip() == "/admin":
         await admin(user)
         return
+    tab = cl.user_session.get("chat_profile", ASK)
+    if tab != ASK:
+        try:
+            await TABS[tab](msg.content.strip(), user)
+        except Exception as e:  # noqa: BLE001 — a demo tab says what failed and goes on
+            await cl.Message(f"⚠ {type(e).__name__}: {str(e)[:300]}").send()
+        return
     if why := await asyncio.to_thread(users.blocked, user.metadata["user_id"]):
         await cl.Message(why).send()
         return
@@ -243,6 +303,10 @@ async def message(msg: cl.Message) -> None:
     link = tracing.trace_link(done["trace_id"])
     text = f"{done['answer']}\n\n{cited}\n\n*{render.summary(done, link)}*"
     els = await asyncio.to_thread(elements, done)
+    if cl.user_session.get("internals"):
+        for title, asked, did in render.conversations(done, done["plan"], done["drafts"]):
+            async with cl.Step(name=title, type="tool", show_input=False) as step:
+                step.output = f"**Asked:** {asked}\n\n{did}" if asked else did
     await cl.Message(text, elements=els, metadata={"trace_id": done["trace_id"]}).send()
 
 
@@ -275,3 +339,159 @@ async def admin(user: cl.User) -> None:
     else:
         await cl.Message("**Feedback** (newest first)", elements=[
             cl.Dataframe(name="feedback", data=fb, display="inline")]).send()  # fmt: skip
+
+
+def table(name: str, df: Any) -> cl.Dataframe:
+    import pandas as pd
+
+    df = pd.DataFrame(df).copy()
+    for col in df.columns:  # dates to the minute
+        if pd.api.types.is_datetime64_any_dtype(df[col]):
+            df[col] = df[col].dt.strftime("%Y-%m-%d %H:%M")
+    return cl.Dataframe(name=name, data=df, display="inline")
+
+
+async def tables(parts: list[tuple[str, Any]]) -> None:
+    """One message per table, headed by its title (Chainlit lays inline tables side by side)."""
+    for title, df in parts:
+        await cl.Message(f"**{title}**", elements=[table(title, df)]).send()
+
+
+async def retrieval_tab(text: str, user: cl.User) -> None:
+    """A search, stage by stage: what each ranking finds, how fusion and reranking reorder it,
+    and the passages an agent would read."""
+    r = await asyncio.to_thread(labs.retrieval, text)
+    t, c = r["timings"], r["counts"]
+    times = " · ".join(f"{k} {v} ms" for k, v in t.items())
+    await cl.Message(f"Query: **{text}**\n\nTime: {times}").send()
+    stages = [
+        ("1 · Keyword ranking", f"full-text match, Hebrew prefixes stripped: {c['keyword']} "
+                                "candidates (top 10 shown)", r["keyword"]),
+        ("2 · Vector ranking", f"bge-m3 embeddings, nearest by cosine ({r['vector_path']}): "
+                               f"{c['vector']} candidates", r["vector"]),
+        ("3 · Fused", "reciprocal rank fusion: each list adds 1 / (60 + rank); "
+                      f"{c['fused']} distinct chunks", r["fused"]),
+    ]  # fmt: skip
+    if r["reranked"] is not None:
+        stages.append(("4 · Reranked", f"the cross-encoder (bge-reranker-v2-m3) scores the best "
+                                       f"{labs.s.RERANK_POOL} fused against the query: what the "
+                                       "agent reads", r["reranked"]))  # fmt: skip
+    for title, about, df in stages:
+        df = df.dropna(axis=1, how="all")  # keyword and vector lists carry ranks, not scores
+        await cl.Message(f"**{title}** — {about}", elements=[table(title, df)]).send()
+    passages = []
+    for w in r["windows"]:
+        lines = [f"**{w.date} · {w.doc_type}** [document]({w.url})"]
+        lines += [f"**{c.text.strip()}**" if c.mark == "hit" else f"*{c.text.strip()[:300]}*"
+                  for c in w.chunks]  # fmt: skip
+        passages.append("\n\n".join(lines))
+    await cl.Message("**5 · The passages with the text around them** (bold: the hit)\n\n"
+                     + "\n\n---\n\n".join(passages)).send()  # fmt: skip
+
+
+async def data_tab(text: str, user: cl.User) -> None:
+    """Tables and sizes, coverage per Knesset, syncs, pipeline runs and freshness."""
+    d = await asyncio.to_thread(labs.data_overview)
+    import plotly.express as px
+
+    await cl.Message("**The data and its loading.** OData (the Knesset API) → raw → dbt marts; "
+                     "Word protocols → text → chunks → embeddings, structure and entities; "
+                     "refreshed nightly (`knesset daily`).").send()  # fmt: skip
+    cov = d["coverage"].assign(knesset=lambda x: x["knesset"].astype(str))
+    if len(cov):
+        chart = px.bar(cov, x="knesset", y=["extracted", "pending", "failed", "skipped"],
+                       title="Documents per Knesset", labels={"value": "documents"})  # fmt: skip
+        await cl.Message(
+            "**Documents per Knesset**",
+            elements=[cl.Plotly(name="documents per Knesset", figure=chart, display="inline")],
+        ).send()
+    await tables(
+        [
+            ("Freshness", d["freshness"]),
+            ("Coverage per Knesset", cov),
+            ("Pipeline steps: last run", d["runs"]),
+            ("Source tables: last sync", d["sync"]),
+            ("Largest tables", d["tables"]),
+        ]
+    )
+
+
+async def semantic_tab(text: str, user: cl.User) -> None:
+    """The catalog, or one metric or tool run with its SQL and result."""
+    if text.lower() in ("catalog", "help", ""):
+        c = await asyncio.to_thread(labs.semantic_catalog)
+        await cl.Message("**The semantic layer** (`semantic.yaml`): what question words mean in "
+                         "the data, the governed metrics, and which agent and tool answers what. "
+                         "Run one: `<metric> by=<dims> <filter>=<value> limit=<n>` or "
+                         "`<tool> key=value …`.").send()  # fmt: skip
+        await tables(
+            [("Metrics", c["metrics"]), ("Glossary", c["glossary"]), ("Routes", c["routes"])]
+        )
+        return
+    name, result = await asyncio.to_thread(labs.run_command, text)
+    sql = "\n\n".join(f"```sql\n{e['ref']}\n```" for e in result.get("evidence", [])
+                       if e.get("type") == "sql")  # fmt: skip
+    rows = result.get("rows") or result.get("groups") or result.get("candidates")
+    els = [table(name, rows)] if isinstance(rows, list) and rows else []
+    await cl.Message(f"**{name}**\n\n{sql}", elements=els).send()
+    await cl.Message(f"```json\n{labs.jsonable(result)}\n```").send()
+
+
+async def hood_tab(text: str, user: cl.User) -> None:
+    """Models and where each agent runs, the user's memory, the latest eval; or the checker."""
+    if "checker" in text.lower():
+        await checker_demo(user)
+        return
+    h = await asyncio.to_thread(labs.under_hood, f"ui-{user.metadata['user_id']}")
+    els = [cl.Text(name="agents.yaml", content=h["agents_yaml"], language="yaml",
+                   display="side")]  # fmt: skip
+    if h["eval"]:
+        els.append(cl.Text(name=f"latest eval: {h['eval'][0]}", content=h["eval"][1],
+                           display="side"))  # fmt: skip
+    note = " The configuration: agents.yaml."
+    note += f" The latest eval report: latest eval: {h['eval'][0]}." if h["eval"] else ""
+    await cl.Message("**Under the hood.** A Sonnet orchestrator plans; Haiku specialists "
+                     "(analyst: SQL and metrics, researcher: protocol search, summarizer) work "
+                     "in parallel, locally or over A2A; a Haiku writer drafts; a checker "
+                     "verifies every claim against its source, and numbers are checked in code."
+                     + note, elements=els).send()  # fmt: skip
+    parts = [("Models and effort per agent", h["models"])]
+    if len(h["memory"]):
+        parts.append(("Your remembered entities (names the agents resolved)", h["memory"]))
+    await tables(parts)
+
+
+async def checker_demo(user: cl.User) -> None:
+    """The verifier on three drafts of one SQL fact: correct, a wrong number, an invented claim."""
+    from knesset.agents import specialist
+    from knesset.agents.contracts import AgentTask
+    from knesset.agents.llm import Budget
+    from knesset.agents.models import chat_model
+
+    if why := await asyncio.to_thread(users.blocked, user.metadata["user_id"]):
+        await cl.Message(why).send()
+        return
+    sql, drafts = await asyncio.to_thread(labs.checker_drafts)
+    rows, cost = [], 0.0
+    for name, draft, expected in drafts:
+        task = AgentTask(task_id=name.replace(" ", "-"), agent="verifier",
+                         instruction="Check this draft answer against its sources.",
+                         context=f"Question: How many bills passed in Knesset 25?\n\nDraft:\n"
+                                 f"{draft}\n\nSources:\n[1] sql {sql}")  # fmt: skip
+        r = await asyncio.to_thread(specialist.run, task, Budget.from_settings(), chat_model)
+        v = r.verdict or {}
+        cost += r.usage.cost_usd
+        rows.append({"draft": name, "text": draft, "expected": expected, "verdict": v.get("status"),
+                     "issues": "; ".join(i["problem"] for i in v.get("issues", []))})  # fmt: skip
+    await asyncio.to_thread(users.record, user.metadata["user_id"],
+                            {"cost_usd": cost, "tokens_in": 0, "tokens_out": 0})  # fmt: skip
+    import pandas as pd
+
+    await cl.Message(
+        f"**The checker** re-runs the cited SQL and compares every claim with it. "
+        f"Cost ${cost:.4f}.",
+        elements=[table("verdicts", pd.DataFrame(rows))],
+    ).send()
+
+
+TABS = {RETRIEVAL: retrieval_tab, DATA: data_tab, SEMANTIC: semantic_tab, HOOD: hood_tab}

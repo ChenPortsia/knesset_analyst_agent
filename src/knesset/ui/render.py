@@ -2,6 +2,10 @@
 step labels, source panels (a chunk with its neighbors, SQL, a calculation), result tables and
 chart specs."""
 
+import json
+import time
+from typing import Any
+
 import pandas as pd
 
 from knesset.config import settings
@@ -102,3 +106,114 @@ def summary(done: dict, trace_url: str) -> str:
     u = done["usage"]
     return (f"${u['cost_usd']:.3f} · {u['calls']} calls · {u['seconds']} s · "
             f"[trace]({trace_url})")  # fmt: skip
+
+
+class Flow:
+    """The agent's flow for the live diagram (public/elements/AgentFlow.jsx): the graph's steps
+    and the plan's tasks, each waiting, running, done, failed or skipped, with a short detail."""
+
+    def __init__(self) -> None:
+        self.nodes = [self.node("plan", "plan · orchestrator", "running"),
+                      self.node("draft", "draft · writer"), self.node("verify", "check · verifier"),
+                      self.node("finish", "answer")]  # fmt: skip
+        self.started = time.monotonic()
+
+    @staticmethod
+    def node(id_: str, label: str, status: str = "waiting", **extra: Any) -> dict:
+        return {"id": id_, "label": label, "status": status, "detail": "", **extra}
+
+    def get(self, id_: str) -> dict | None:
+        return next((n for n in self.nodes if n["id"] == id_), None)
+
+    def set(self, id_: str, status: str, detail: str = "") -> None:
+        if n := self.get(id_):
+            n["status"], n["detail"] = status, detail or n["detail"]
+
+    def insert_after(self, after: str, new: dict) -> None:
+        if not self.get(new["id"]):
+            i = next(i for i, n in enumerate(self.nodes) if n["id"] == after)
+            while i + 1 < len(self.nodes) and self.nodes[i + 1].get("indent"):
+                i += 1  # after the tasks already there
+            self.nodes.insert(i + 1, new)
+
+    def apply(self, node: str, update: dict) -> bool:
+        """Take one streamed update; True when the diagram changed."""
+        if node == "plan":
+            tasks = update.get("plan", [])
+            self.set("plan", "done", f"{len(tasks)} task(s)" if tasks else "no tasks")
+            for t in tasks:
+                label = f"{t['id']} · {t['agent']} ({mode(t['agent'])})"
+                task = self.node(t["id"], label, detail=t["instruction"][:90], indent=True)
+                self.insert_after("plan", task)
+        elif node == "interrupt":
+            question = update.get("question", "")[:90]
+            self.insert_after("plan", self.node("clarify", "asks you back", "running",
+                                                detail=question))  # fmt: skip
+        elif node == "event" and update.get("status") == "started":
+            self.set(update["task"], "running")
+        elif node == "event" and update.get("status") == "done":
+            failed = bool(update.get("error"))
+            found = f"{update['findings']} findings · ${update['cost_usd']:.3f}"
+            detail = update["error"][:80] if failed else found
+            self.set(update["task"], "failed" if failed else "done", detail)
+            if not any(
+                n["status"] in ("waiting", "running") for n in self.nodes if n.get("indent")
+            ):
+                self.set("draft", "running")
+        elif node == "draft":
+            self.set("draft", "done")
+            self.set("verify", "running")
+        elif node == "verify":
+            v = update.get("verdict") or {}
+            status = v.get("status") or "done"
+            self.set("verify", "done" if status == "pass" else "failed",
+                     f"{status}{' · ' + v['checked'] if v.get('checked') else ''}")  # fmt: skip
+            if status != "pass":
+                self.insert_after("verify", self.node("revise", "revise · writer", "running"))
+        elif node == "revise":
+            self.set("revise", "done", "flagged claims fixed")
+        elif node == "finish":
+            for n in self.nodes:
+                if n["status"] in ("waiting", "running") and n["id"] != "finish":
+                    n["status"] = "skipped"
+            self.set("finish", "done")
+        else:
+            return False
+        return True
+
+    def props(self, footer: str = "") -> dict:
+        return {"title": "Agent flow", "nodes": self.nodes,
+                "footer": footer or f"{time.monotonic() - self.started:.0f} s"}  # fmt: skip
+
+
+def short(value: Any, n: int = 400) -> str:
+    text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str)
+    return text if len(text) <= n else text[:n] + " …"
+
+
+def conversations(done: dict, plan: list[dict], drafts: list[dict]) -> list[tuple[str, str, str]]:
+    """The full exchange with each sub-agent, for "show internals": (title, what it was asked,
+    what it did and answered), then the checker's verdict and the drafts before and after."""
+    asked = {t["id"]: t["instruction"] for t in plan}
+    out = []
+    for r in done.get("results", []):
+        calls = [f"**{a['tool']}** `{short(a.get('input'), 200)}`\n→ {short(a.get('output'))}"
+                 for a in r.get("artifacts", [])]  # fmt: skip
+        found = [f"- {f['claim']} ({f['confidence']}, {len(f['evidence'])} sources)"
+                 for f in r.get("findings", [])]  # fmt: skip
+        body = "\n\n".join(calls) or "(no tool calls)"
+        body += "\n\n**Findings**\n" + ("\n".join(found) or "(none)")
+        if r.get("error"):
+            body += f"\n\n**Error** {r['error']}"
+        cost = (r.get("usage") or {}).get("cost_usd", 0)
+        out.append((f"{r['task_id']} · {r['agent']} · ${cost:.3f}",
+                    asked.get(r["task_id"], ""), body))  # fmt: skip
+    if v := done.get("verdict"):
+        issues = "\n".join(f"- [{i['kind']}] {i['problem']}" for i in v.get("issues", []))
+        out.append(("checker", "Check every claim against its cited source.",
+                    f"**{v.get('status')}** {v.get('checked', '')}\n{issues}"))  # fmt: skip
+    for i, d in enumerate(drafts):
+        title = "first draft" if i == 0 else "revised draft"
+        out.append((title, "Write the answer from the findings.",
+                    f"{d.get('answer', '')}\n\n_caveats:_ {d.get('caveats', '')}"))  # fmt: skip
+    return out

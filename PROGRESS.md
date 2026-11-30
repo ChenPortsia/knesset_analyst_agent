@@ -473,6 +473,14 @@
 
 **One command for the incremental refresh (29 Nov 2026, the user)** — `knesset daily` / `make refresh`, the core of Phase 11 brought forward: the ten steps in order (sync, dbt, registry, extract, chunk, embed, links, structure, ner, dbt for the committee profiles), each as its own `knesset` process; a failed step blocks only the steps that need it; `--skip`; a summary table and exit 1 when something failed; one `ops.runs` row for the whole run (each step still records its own). Extract runs in the app container when LibreOffice is not found natively. Tests: 155. Phase 11 still adds the schedule (scheduler container) and alerts.
 
+**Demo tabs (30 Nov 2026, the user)** — Chainlit chat profiles as tabs, the data in `ui/labs.py` (plain functions, tested):
+- **Ask:** a live diagram of the agent flow in the side panel (custom element `public/elements/AgentFlow.jsx`, fed by `render.Flow` from the graph's stream): plan with each task (agent, local/a2a), every task's status, findings and cost, draft, check (pass/fail), revise, answer. A "show internals" switch (off by default) adds each sub-agent's conversation after the answer: the task it was given, every tool call with input and output, its findings, the checker's verdict and issues, and the drafts before and after revision.
+- **Retrieval lab:** a search stage by stage — keyword ranking, vector ranking (and which path), RRF fusion with scores, cross-encoder reranking, and the passages with their neighbours; time per stage. Free (local models).
+- **Data & loading:** freshness, documents per Knesset (chart), coverage, the last run of each pipeline step, the last sync per source table, the largest tables.
+- **Semantic layer + tools:** the metrics, glossary and routes; `<metric> by=… key=value` or `<tool> key=value` runs one and shows its SQL, rows and JSON.
+- **Under the hood:** models and effort per agent, local/a2a, `agents.yaml`, the user's remembered entities, the latest eval report, and a checker demo (three drafts of one SQL fact, ~$0.003, counted in the user's usage).
+- Checked live with the fake models: all tabs, the diagram updating, the internals; layout fixed on the way (one message per table, Chainlit's CSS lacks Tailwind colour classes, English-first lines for direction). Tests: 173.
+
 **Open**
 - To do on the Mac: real questions in the UI, two users with separate histories, notebook 09 with Phoenix.
 - Fixed (30 Nov 2026): element contents (source panels, tables, CSV, charts) are stored in `app.files` through a Chainlit storage client (`ui/files.py`, migration `009_files_app.sql`), so a reopened conversation shows them again; `/files/<key>` serves a file only to the owner of its thread (404 otherwise). Checked live: a reopened thread shows the chunk panel, table and CSV. The files are in the backups with the rest of the database.

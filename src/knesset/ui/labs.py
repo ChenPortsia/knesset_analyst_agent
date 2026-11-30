@@ -1,0 +1,216 @@
+"""Data for the UI's demo tabs, as plain functions (no Chainlit, so they are testable):
+the retrieval pipeline stage by stage, the data and its loading, the semantic layer and tools,
+and what runs under the hood."""
+
+import json
+import shlex
+import time
+from typing import Any
+
+import pandas as pd
+import yaml
+
+from knesset import search as s
+from knesset import semantic
+from knesset.agents.models import agents
+from knesset.config import settings
+from knesset.db import connect
+from knesset.embed import plain
+from knesset.tools.common import resolve_entity
+from knesset.tools.metrics import (
+    agenda_breakdown,
+    bill_votes,
+    compare_sessions,
+    metric,
+    top_participants,
+)
+from knesset.ui import render
+
+TOOLS = {"metric": metric, "agenda_breakdown": agenda_breakdown,
+         "compare_sessions": compare_sessions, "bill_votes": bill_votes,
+         "top_participants": top_participants, "resolve_entity": resolve_entity}  # fmt: skip
+LIST_ARGS = {"by", "committee", "knesset", "types"}  # always lists, even with one value
+
+
+def retrieval(query: str, k: int = 5, encode: Any = True, reranker: Any = True,
+              filters: s.Filters | None = None) -> dict:  # fmt: skip
+    """The search pipeline stage by stage: keyword ranking, vector ranking, the fused ranking
+    (reciprocal rank fusion), the reranked top k, and the final passages with their neighbors;
+    with the time of each stage in ms."""
+    filters = filters or s.Filters()
+    where, p = filters.where()
+    timings: dict[str, int] = {}
+    last = time.perf_counter()
+
+    def lap(name: str) -> None:
+        nonlocal last
+        now = time.perf_counter()
+        timings[name] = round((now - last) * 1000)
+        last = now
+
+    encoder = s.default_encoder() if encode is True else encode or None
+    vec = encoder([query])[0] if encoder else None
+    lap("encode")
+    with connect("agent_ro") as conn, conn.transaction():
+        by_vector, path = (s.vector_ids(conn, vec, where, p, filters.selective)
+                           if vec is not None else ([], "none"))  # fmt: skip
+        lap("vector")
+        by_keyword = s.keyword_ids(conn, query, where, p)
+        lap("keyword")
+        fused = s.fuse(by_vector, by_keyword)
+        model = s.default_reranker() if reranker is True else reranker or None
+        top, _ = s.dedupe(conn, fused, max(k, s.RERANK_POOL) if model else k)
+        reranked = s.rerank(conn, query, top, k, model) if model and top else None
+        lap("rerank" if model else "fuse")
+        final = reranked or dict(list(top.items())[:k])
+        windows = s.expand(conn, final, None)
+        lap("expand")
+        ids = set(by_vector[:10]) | set(by_keyword[:10]) | set(fused) | set(final)
+        info = {r[0]: r[1:] for r in conn.execute(
+            """select c.chunk_id, c.speaker_raw, c.doc_id, d.doc_date::date::text, c.text
+               from text.chunks c join text.documents d using (doc_id)
+               where c.chunk_id = any(%s)""", (list(ids),)).fetchall()}  # fmt: skip
+
+    def table(ranked: list[tuple[int, float | None]]) -> pd.DataFrame:
+        return pd.DataFrame([{"rank": i + 1, "chunk": cid,
+                              "score": None if sc is None else round(sc, 4),
+                              "speaker": info.get(cid, ("",) * 4)[0],
+                              "date": info.get(cid, ("",) * 4)[2],
+                              "text": plain(info.get(cid, ("",) * 4)[3] or "")[:140]}
+                             for i, (cid, sc) in enumerate(ranked)])  # fmt: skip
+
+    by_fused = sorted(fused.items(), key=lambda x: -x[1])[:10]
+    return {
+        "timings": timings, "vector_path": path,
+        "keyword": table([(c, None) for c in by_keyword[:10]]),
+        "vector": table([(c, None) for c in by_vector[:10]]),
+        "fused": table(by_fused),
+        "reranked": table(list(reranked.items())) if reranked else None,
+        "windows": windows,
+        "counts": {"keyword": len(by_keyword), "vector": len(by_vector), "fused": len(fused)},
+    }  # fmt: skip
+
+
+def frame(sql: str) -> pd.DataFrame:
+    with connect() as conn:
+        cur = conn.execute(sql)
+        return pd.DataFrame(cur.fetchall(), columns=[c.name for c in cur.description])
+
+
+def data_overview() -> dict[str, pd.DataFrame]:
+    """Tables and sizes, coverage per Knesset, the last sync per source table, the last run of
+    each pipeline step, and how fresh the data is."""
+    return {
+        "tables": frame("""
+            select schemaname as schema, relname as "table", n_live_tup as rows,
+                   pg_size_pretty(pg_total_relation_size(relid)) as size
+            from pg_stat_user_tables where schemaname in ('raw', 'marts', 'text', 'app')
+            order by pg_total_relation_size(relid) desc limit 30"""),
+        "coverage": frame("""
+            select d.knesset_num as knesset, count(*) as documents,
+                   count(*) filter (where d.status = 'done') as extracted,
+                   count(*) filter (where d.status = 'pending') as pending,
+                   count(*) filter (where d.status = 'failed') as failed,
+                   count(*) filter (where d.status like 'skipped%') as skipped,
+                   (select count(*) from text.chunks c join text.documents x using (doc_id)
+                    where x.knesset_num = d.knesset_num) as chunks,
+                   (select count(*) from text.chunks c join text.documents x using (doc_id)
+                    where x.knesset_num = d.knesset_num and c.embedding is not null) as embedded
+            from text.documents d where d.knesset_num is not null
+            group by 1 order by 1 desc limit 8"""),
+        "sync": frame("""select table_name, watermark, updated_at from ops.sync_state
+                         order by updated_at desc nulls last limit 40"""),
+        "runs": frame("""
+            select distinct on (step) step, started_at, status,
+                   round(extract(epoch from finished_at - started_at)) as seconds, rows_out, error
+            from ops.runs order by step, started_at desc"""),
+        "freshness": frame("""
+            select (select max(start_date) from marts.fct_committee_session
+                    where start_date < now()) as last_committee_session,
+                   (select max(start_date) from marts.fct_plenum_session
+                    where start_date < now()) as last_plenum_session,
+                   (select max(extracted_at) from text.documents) as last_extraction,
+                   (select max(started_at) from ops.runs where step = 'daily') as last_nightly"""),
+    }
+
+
+def semantic_catalog() -> dict[str, pd.DataFrame]:
+    lay = semantic.layer()
+    glossary = pd.DataFrame([{"terms": " / ".join(g["terms"]), "means": g["means"]}
+                             for g in lay["glossary"]])  # fmt: skip
+    metrics = pd.DataFrame([{"metric": n, "describe": m["describe"],
+                             "dimensions": ", ".join(semantic.dims(n))}
+                            for n, m in lay["metrics"].items()])  # fmt: skip
+    routes = pd.DataFrame(lay["routes"])
+    return {"glossary": glossary, "metrics": metrics, "routes": routes}
+
+
+def value(text: str) -> Any:
+    items = [int(x) if x.lstrip("-").isdigit() else x for x in text.split(",") if x]
+    return items if len(items) != 1 else items[0]
+
+
+def run_command(text: str) -> tuple[str, dict]:
+    """`<metric or tool> key=value …`, e.g. `bills_passed by=initiator knesset=25 limit=5` or
+    `compare_sessions by=official knesset=25`. Metric filters are the other keys."""
+    words = shlex.split(text)
+    if not words:
+        raise ValueError("write a metric or tool name, then key=value pairs")
+    name, args = words[0], {}
+    for w in words[1:]:
+        if "=" not in w:
+            raise ValueError(f"expected key=value, got {w!r}")
+        key, raw = w.split("=", 1)
+        args[key] = value(raw)
+    for key in LIST_ARGS & set(args):
+        args[key] = args[key] if isinstance(args[key], list) else [args[key]]
+    if name in semantic.layer()["metrics"]:
+        by, limit = args.pop("by", None), args.pop("limit", 25)
+        filters = {k: v if isinstance(v, list) else [v] if k not in ("date_from", "date_to")
+                   else v for k, v in args.items()}  # fmt: skip
+        return f"metric {name}", metric(name, by, filters, limit)
+    if name in TOOLS:
+        return name, TOOLS[name](**args)
+    raise ValueError(f"unknown {name!r}: metrics {sorted(semantic.layer()['metrics'])}, "
+                     f"tools {sorted(TOOLS)}")  # fmt: skip
+
+
+def under_hood(user_id: str | None = None) -> dict[str, Any]:
+    """Models and effort per agent, where each agent runs, the user's remembered entities, and
+    the latest eval report."""
+    models = pd.DataFrame([{"agent": a, "model": c["model"] if isinstance(c, dict) else c,
+                            "effort": c.get("effort", "") if isinstance(c, dict) else "",
+                            "runs": render.mode(a)}
+                           for a, c in agents().items()])  # fmt: skip
+    memory = pd.DataFrame()
+    if user_id and not frame("select to_regclass('ops.store') is null as missing")["missing"][0]:
+        memory = frame(f"""select key as name, value::text as resolved, updated_at
+                           from ops.store where prefix = 'entities.{user_id.replace("'", "")}'
+                           order by updated_at desc limit 20""")  # fmt: skip
+    eval_dir = settings().log_dir / "eval"
+    reports = sorted(eval_dir.glob("*.md")) if eval_dir.exists() else []
+    latest = (reports[-1].name, reports[-1].read_text(encoding="utf-8")) if reports else None
+    config = yaml.safe_dump(agents(), allow_unicode=True, sort_keys=False)
+    return {"models": models, "memory": memory, "eval": latest, "agents_yaml": config}
+
+
+def checker_drafts() -> tuple[str, list[tuple[str, str, str]]]:
+    """A free SQL fact and three drafts for the checker demo: correct, a wrong number, and a
+    claim no source supports. Returns (sql, [(name, draft, expected verdict)])."""
+    sql = "select count(*) as passed from marts.fct_bill where knesset_num = 25 and is_passed"
+    with connect("agent_ro") as conn:
+        n = conn.execute(sql).fetchone()[0]
+    return sql, [
+        ("correct", f"{n} bills passed in Knesset 25 [1].", "pass"),
+        ("wrong number", f"{n * 2 + 7} bills passed in Knesset 25 [1].", "fail"),
+        ("invented claim", f"{n} bills passed in Knesset 25 [1], most of them proposed by the "
+                           "opposition.", "fail"),
+    ]  # fmt: skip
+
+
+def jsonable(result: dict) -> str:
+    return json.dumps(result, ensure_ascii=False, default=str, indent=1)[:6000]
+
+
+__all__ = ["checker_drafts", "data_overview", "retrieval", "run_command",
+           "semantic_catalog", "under_hood"]  # fmt: skip

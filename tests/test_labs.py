@@ -1,0 +1,98 @@
+"""The UI's demo tabs: retrieval stage by stage, the data overview, the semantic layer and
+tools, under the hood; the live flow diagram and the sub-agent conversations."""
+
+import pytest
+from test_search import chunks, encode  # noqa: F401
+from test_semantic import marts  # noqa: F401
+from test_tools import data  # noqa: F401
+
+from knesset.ui import labs, render
+
+
+def test_retrieval_shows_every_stage(data):  # noqa: F811
+    rerank = lambda q, texts: [len(t) for t in texts]  # noqa: E731  (longest first)
+    r = labs.retrieval("הרכבת לירושלים", k=2, encode=encode, reranker=rerank)
+    assert r["counts"]["keyword"] >= 1 and r["counts"]["vector"] >= 1
+    assert list(r["keyword"].columns) == ["rank", "chunk", "score", "speaker", "date", "text"]
+    assert r["fused"]["score"].is_monotonic_decreasing and len(r["reranked"]) == 2
+    assert r["windows"] and set(r["timings"]) == {"encode", "vector", "keyword", "rerank",
+                                                  "expand"}  # fmt: skip
+    keywords_only = labs.retrieval("הרכבת", encode=False, reranker=False)
+    assert keywords_only["vector_path"] == "none" and keywords_only["reranked"] is None
+
+
+def test_data_overview(marts):  # noqa: F811
+    d = labs.data_overview()
+    assert set(d) == {"tables", "coverage", "sync", "runs", "freshness"}
+    assert d["coverage"].iloc[0]["chunks"] >= 1 and len(d["tables"]) > 0
+
+
+def test_semantic_catalog_and_commands(marts):  # noqa: F811
+    c = labs.semantic_catalog()
+    assert "bills_passed" in set(c["metrics"]["metric"]) and len(c["glossary"]) > 5
+    name, result = labs.run_command("bills_passed by=initiator knesset=25 limit=5")
+    assert name == "metric bills_passed" and result["rows"][0]["initiator"] == "דוד ביטן"
+    name, result = labs.run_command("compare_sessions by=official committee=7")
+    assert name == "compare_sessions" and result["groups"]
+    for bad in ("", "nothing", "bills_passed initiator"):
+        with pytest.raises(ValueError):
+            labs.run_command(bad)
+
+
+def test_a_tool_by_name(data):  # noqa: F811
+    _, result = labs.run_command('resolve_entity name="ועדת הכספים"')
+    assert result["candidates"][0]["type"] == "committee"
+
+
+def test_under_hood_without_memory_yet(db):
+    h = labs.under_hood("ui-1")
+    assert {"orchestrator", "analyst", "writer"} <= set(h["models"]["agent"])
+    assert h["memory"].empty and "orchestrator" in h["agents_yaml"]
+
+
+def test_flow_follows_the_stream():
+    flow = render.Flow()
+    plan = [{"id": "t1", "agent": "analyst", "instruction": "count"},
+            {"id": "t2", "agent": "researcher", "instruction": "search"}]  # fmt: skip
+    steps = [("plan", {"plan": plan}), ("tool", {"name": "x"}),
+             ("event", {"task": "t1", "status": "started"}),
+             ("event", {"task": "t1", "status": "done", "findings": 2, "error": None,
+                        "cost_usd": 0.01}),
+             ("event", {"task": "t2", "status": "done", "findings": 0, "error": "a2a: down",
+                        "cost_usd": 0}),
+             ("draft", {}), ("verify", {"verdict": {"status": "fail"}}), ("revise", {}),
+             ("finish", {})]  # fmt: skip
+    changed = [flow.apply(node, update) for node, update in steps]
+    assert changed[1] is False  # a tool call does not change the diagram
+    status = {n["id"]: n["status"] for n in flow.nodes}
+    assert [n["id"] for n in flow.nodes] == ["plan", "t1", "t2", "draft", "verify", "revise",
+                                             "finish"]  # fmt: skip
+    assert status == {"plan": "done", "t1": "done", "t2": "failed", "draft": "done",
+                      "verify": "failed", "revise": "done", "finish": "done"}  # fmt: skip
+    assert flow.get("t1")["detail"] == "2 findings · $0.010" and flow.props()["nodes"]
+
+
+def test_conversations_show_each_sub_agent():
+    done = {
+        "results": [
+            {
+                "task_id": "t1",
+                "agent": "analyst",
+                "usage": {"cost_usd": 0.002},
+                "artifacts": [
+                    {"tool": "metric", "input": {"name": "bills"}, "output": {"rows": [{"n": 3}]}}
+                ],
+                "findings": [{"claim": "3 bills", "confidence": "high", "evidence": [{}]}],
+            }
+        ],
+        "verdict": {"status": "fail", "issues": [{"kind": "unsupported", "problem": "x"}]},
+    }
+    out = render.conversations(
+        done,
+        [{"id": "t1", "instruction": "count bills"}],
+        [{"answer": "a", "caveats": ""}, {"answer": "b", "caveats": ""}],
+    )
+    titles = [t for t, _, _ in out]
+    assert titles == ["t1 · analyst · $0.002", "checker", "first draft", "revised draft"]
+    assert out[0][1] == "count bills" and "**metric**" in out[0][2] and "3 bills" in out[0][2]
+    assert "[unsupported] x" in out[1][2]
