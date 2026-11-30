@@ -606,3 +606,26 @@ models:
         description: "Held sessions without a protocol or chair tag. | לא ידוע."
       - name: cancelled_sessions
         description: "Cancelled sessions (status מבוטלת). | ישיבות שבוטלו."
+
+  - name: text_coverage
+    description: "Per Knesset: documents by extraction status, chunks and embedded chunks (the UI's Data page). | כיסוי הטקסט לפי כנסת."
+    columns:
+      - name: knesset_num
+        description: "Knesset number. | מספר הכנסת."
+        data_tests: [unique, not_null]
+      - name: documents
+        description: "Documents registered. | מסמכים."
+      - name: extracted
+        description: "Extracted (status done). | חולצו."
+      - name: pending
+        description: "Waiting to be extracted. | ממתינים."
+      - name: failed
+        description: "Failed to extract. | נכשלו."
+      - name: skipped
+        description: "Skipped (PDF or other formats). | דולגו."
+      - name: chunks
+        description: "Chunks of these documents. | קטעים."
+      - name: embedded
+        description: "Chunks with an embedding. | קטעים עם וקטור."
+      - name: counted_at
+        description: "When these counts were made. | מועד הספירה."

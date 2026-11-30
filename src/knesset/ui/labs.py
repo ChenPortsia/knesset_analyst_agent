@@ -98,6 +98,37 @@ def frame(sql: str) -> pd.DataFrame:
         return pd.DataFrame(cur.fetchall(), columns=[c.name for c in cur.description])
 
 
+COVERAGE_LIVE = """
+    select d.knesset_num as knesset, count(*) as documents,
+           count(*) filter (where d.status = 'done') as extracted,
+           count(*) filter (where d.status = 'pending') as pending,
+           count(*) filter (where d.status = 'failed') as failed,
+           count(*) filter (where d.status like 'skipped%') as skipped,
+           count(c.chunk_id) as chunks, count(c.embedding) as embedded
+    from text.documents d left join text.chunks c using (doc_id)
+    where d.knesset_num is not null group by 1 order by 1 desc limit 8"""
+
+
+def coverage() -> pd.DataFrame:
+    """Documents, chunks and embeddings per Knesset: from `marts.text_coverage` (dbt, nightly),
+    or counted live before that table exists (slow on the full archive)."""
+    if frame("select to_regclass('marts.text_coverage') is null as missing")["missing"][0]:
+        return frame(COVERAGE_LIVE)
+    return frame("""select knesset_num as knesset, documents, extracted, pending, failed, skipped,
+                           chunks, embedded, counted_at from marts.text_coverage
+                    order by knesset_num desc limit 8""")  # fmt: skip
+
+
+_overview: dict[str, Any] = {"at": 0.0, "value": None}
+
+
+def data_overview_cached(seconds: float = 300) -> dict[str, pd.DataFrame]:
+    """`data_overview`, computed at most every `seconds` (the Data page loads instantly)."""
+    if _overview["value"] is None or time.monotonic() - _overview["at"] > seconds:
+        _overview.update(value=data_overview(), at=time.monotonic())
+    return _overview["value"]
+
+
 def data_overview() -> dict[str, pd.DataFrame]:
     """Tables and sizes, coverage per Knesset, the last sync per source table, the last run of
     each pipeline step, and how fresh the data is."""
@@ -107,18 +138,7 @@ def data_overview() -> dict[str, pd.DataFrame]:
                    pg_size_pretty(pg_total_relation_size(relid)) as size
             from pg_stat_user_tables where schemaname in ('raw', 'marts', 'text', 'app')
             order by pg_total_relation_size(relid) desc limit 30"""),
-        "coverage": frame("""
-            select d.knesset_num as knesset, count(*) as documents,
-                   count(*) filter (where d.status = 'done') as extracted,
-                   count(*) filter (where d.status = 'pending') as pending,
-                   count(*) filter (where d.status = 'failed') as failed,
-                   count(*) filter (where d.status like 'skipped%') as skipped,
-                   (select count(*) from text.chunks c join text.documents x using (doc_id)
-                    where x.knesset_num = d.knesset_num) as chunks,
-                   (select count(*) from text.chunks c join text.documents x using (doc_id)
-                    where x.knesset_num = d.knesset_num and c.embedding is not null) as embedded
-            from text.documents d where d.knesset_num is not null
-            group by 1 order by 1 desc limit 8"""),
+        "coverage": coverage(),
         "sync": frame("""select table_name, watermark, updated_at from ops.sync_state
                          order by updated_at desc nulls last limit 40"""),
         "runs": frame("""

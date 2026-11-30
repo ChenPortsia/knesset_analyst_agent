@@ -21,10 +21,24 @@ def test_retrieval_shows_every_stage(data):  # noqa: F811
     assert keywords_only["vector_path"] == "none" and keywords_only["reranked"] is None
 
 
-def test_data_overview(marts):  # noqa: F811
+def test_data_overview(marts, monkeypatch):  # noqa: F811
     d = labs.data_overview()
     assert set(d) == {"tables", "coverage", "sync", "runs", "freshness"}
-    assert d["coverage"].iloc[0]["chunks"] >= 1 and len(d["tables"]) > 0
+    assert d["coverage"].iloc[0]["chunks"] >= 1 and len(d["tables"]) > 0  # counted live
+    from knesset.db import connect
+
+    with connect() as conn:  # once dbt built it, the page reads the small table
+        conn.execute("""create table marts.text_coverage as select 25 knesset_num, 9 documents,
+                        9 extracted, 0 pending, 0 failed, 0 skipped, 99 chunks, 98 embedded,
+                        now() counted_at""")  # fmt: skip
+    row = labs.coverage().iloc[0]
+    assert (row["knesset"], row["chunks"], row["embedded"]) == (25, 99, 98)
+    calls = []
+    monkeypatch.setattr(labs, "data_overview", lambda: calls.append(1) or {"x": 1})
+    labs._overview.update(value=None, at=0.0)
+    assert labs.data_overview_cached() == labs.data_overview_cached() == {"x": 1}
+    assert len(calls) == 1  # computed once, then served from the cache
+    labs._overview.update(value=None, at=0.0)  # leave no fake value for other tests
 
 
 def test_semantic_catalog_and_commands(marts):  # noqa: F811

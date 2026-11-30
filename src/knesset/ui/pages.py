@@ -100,7 +100,7 @@ def render_retrieval(q: str) -> str:
 
 
 def render_data() -> str:
-    d = labs.data_overview()
+    d = labs.data_overview_cached()
     fresh = d["freshness"].iloc[0].to_dict() if len(d["freshness"]) else {}
     stats = "".join(f'<div class="card stat"><b>{escape(str(v)[:16]) if pd.notna(v) else "—"}'
                     f"</b><span>{escape(k.replace('_', ' '))}</span></div>"

@@ -200,8 +200,9 @@ def load_text() -> None:
             doc = f"committee_session:{sid}"
             conn.execute(
                 """insert into text.documents (doc_id, source_table, parent_type, parent_id,
-                       committee_id, group_type, url, status)
-                   values (%s, 'x', 'committee_session', %s, 7, 'פרוטוקול ועדה', 'u', 'done')""",
+                       committee_id, knesset_num, group_type, url, status)
+                   values (%s, 'x', 'committee_session', %s, 7, 25, 'פרוטוקול ועדה', 'u',
+                           'done')""",
                 (doc, sid),
             )
             conn.execute("insert into text.sections values (%s, 0, null, null, null, null, 200, 4)",
@@ -266,6 +267,9 @@ def test_dbt_build(db, monkeypatch):
                        cancelled_sessions, bill_items from marts.fct_committee_profile""") == [
         (3, 1.5, 1, "ישראל כהן", 1, 1, 1, 1)
     ]
+    # Text coverage per Knesset, for the UI's Data page.
+    assert q("""select knesset_num, documents, extracted, pending, chunks, embedded
+                from marts.text_coverage""") == [(25, 2, 2, 0, 0, 0)]
     assert q("select session_item_key from marts.fct_session_item order by 1") == [
         ("c:1",),
         ("p:1",),

@@ -52,6 +52,8 @@ sources:
     tables:
       - name: documents
         description: "Document registry: one row per file (protocol, background material, bill …)."
+      - name: chunks
+        description: "Protocol chunks (speaker turns) with their embeddings."
       - name: section_speakers
         description: "Words and turns per speaker per protocol section; role is the protocol tag (יור = chairing)."
       - name: participants

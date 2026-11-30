@@ -22,10 +22,10 @@ STEPS: list[tuple[str, list[str], list[str]]] = [
     ("links", ["links"], ["chunk", "dbt"]),
     ("structure", ["structure"], ["chunk"]),
     ("ner", ["ner"], ["chunk"]),
-    # the committee profiles read the protocol structure that `structure` just updated
+    # the committee profiles and text coverage read what `structure` and `embed` just wrote
     (
         "dbt-profiles",
-        ["dbt", "build", "--select", "fct_committee_session_profile+"],
+        ["dbt", "build", "--select", "fct_committee_session_profile+", "text_coverage"],
         ["dbt", "structure"],
     ),  # fmt: skip
 ]

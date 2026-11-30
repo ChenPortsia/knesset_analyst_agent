@@ -24,7 +24,12 @@ def test_all_steps_run_in_order():
     rows = daily.run(runner=runner)
     assert [r["step"] for r in rows] == [name for name, *_ in daily.STEPS]
     assert {r["status"] for r in rows} == {"ok"} and len(calls) == len(daily.STEPS)
-    assert calls[-1][-3:] == ["build", "--select", "fct_committee_session_profile+"]
+    assert calls[-1][-4:] == [
+        "build",
+        "--select",
+        "fct_committee_session_profile+",
+        "text_coverage",
+    ]
 
 
 def test_a_failed_step_blocks_only_what_needs_it():

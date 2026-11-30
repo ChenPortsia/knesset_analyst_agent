@@ -212,6 +212,7 @@ Charts use plotly's own JS, served at `/pages/plotly.js` (no CDN).
 | UI, its pages and their data | `src/knesset/ui/app.py` (chat), `ui/pages.py` (pages), `ui/labs.py`, `ui/render.py`; `public/elements/AgentFlow.jsx`, `public/pages.css`, `public/icons/` |
 | Hebrew descriptions | `docs/about.he.md` (data, flow, reliability), `src/knesset/ui/agents_he.yaml` (agents and tools), `chainlit_he-IL.md` (README) |
 | Committee metadata | dbt `marts.fct_committee_session_profile`, `marts.fct_committee_profile` |
+| Text coverage (the Data page) | dbt `marts.text_coverage`, rebuilt nightly after `structure` |
 | Nightly refresh, alerts, backups | `src/knesset/daily.py`, `alert.py`, `backup.py`; `deploy/crontab` |
 | Limits | `.env` (`AGENT_MAX_COST_USD`, `AGENT_MAX_STEPS`, `AGENT_TIMEOUT_S`) |
 
