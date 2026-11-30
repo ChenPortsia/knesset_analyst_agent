@@ -9,3 +9,4 @@ notebooks/*.ipynb
 dbt/target
 dbt/logs
 .files
+backups

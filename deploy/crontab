@@ -1,3 +1,5 @@
 # supercronic crontab, times in TZ=Asia/Jerusalem (set on the scheduler service).
 # The incremental refresh; a failed step sends an alert (ALERT_* in .env).
 30 3 * * * knesset daily
+# Weekly backup (Sunday 04:15): both databases into ./backups, the newest BACKUP_KEEP kept.
+15 4 * * 0 knesset backup

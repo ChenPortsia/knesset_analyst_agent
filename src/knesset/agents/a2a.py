@@ -236,6 +236,10 @@ class A2AClient:
             agent_card = await A2ACardResolver(
                 httpx_client=http, base_url=self.url
             ).get_agent_card()
+            # call the address we reached the card at: the card's own (its --public-url) may
+            # be the host's 127.0.0.1, which another container cannot reach
+            for interface in agent_card.supported_interfaces:
+                interface.url = self.url
             client = await create_client(
                 agent_card, ClientConfig(streaming=True, httpx_client=http)
             )

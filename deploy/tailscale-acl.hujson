@@ -1,0 +1,16 @@
+// Tailscale access policy (admin console → Access controls). Friends reach only the UI:
+// port 443 of the server (tag:knesset), published with `tailscale serve --bg 8000`.
+{
+  "groups": {
+    "group:friends": ["friend1@example.com", "friend2@example.com"],
+  },
+  "tagOwners": {
+    "tag:knesset": ["autogroup:admin"],
+  },
+  "grants": [
+    // the admin: everything on the server (SSH, Phoenix over the tailnet if published)
+    {"src": ["autogroup:admin"], "dst": ["tag:knesset"], "ip": ["*"]},
+    // friends: the UI only
+    {"src": ["group:friends"], "dst": ["tag:knesset"], "ip": ["tcp:443"]},
+  ],
+}

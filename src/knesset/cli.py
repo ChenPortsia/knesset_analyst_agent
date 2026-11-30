@@ -132,6 +132,44 @@ def daily(
             raise typer.Exit(1)
 
 
+@app.command("backup")
+def backup_cmd(keep: int = typer.Option(0, help="Backups to keep (default BACKUP_KEEP)")) -> None:
+    """Dump the knesset and Phoenix databases into backups/<time>/ with a row-count manifest
+    and the .env variable names (not their values)."""
+    from knesset import backup
+
+    with log.run("backup"):
+        folder = backup.backup(keep or None)
+    size = sum(f.stat().st_size for f in folder.iterdir()) / 1e9
+    typer.echo(f"backup in {folder} ({size:.2f} GB)")
+
+
+@app.command("restore")
+def restore_cmd(
+    folder: Path,
+    yes: bool = typer.Option(False, "--yes", help="Do not ask (for scripts)"),
+) -> None:
+    """Replace the database's contents with a backup (destructive), then check the row counts
+    against the backup's manifest."""
+    from knesset import backup
+
+    db = settings().db_name
+    if not yes:
+        typer.echo(f"This replaces the data in database '{db}' (and phoenix) on "
+                   f"{settings().db_host} with {folder}.")  # fmt: skip
+        if typer.prompt("Type the database name to confirm") != db:
+            typer.echo("cancelled")
+            raise typer.Exit(1)
+    with log.run("restore", folder=str(folder)):
+        result = backup.restore(folder)
+    for name, n in result["counts"].items():
+        typer.echo(f"{name:20} {n}")
+    if result["mismatches"]:
+        typer.echo(f"ERR  counts differ from the backup: {result['mismatches']}", err=True)
+        raise typer.Exit(1)
+    typer.echo("restore checked: every count matches the backup")
+
+
 @app.command("alert-test")
 def alert_test() -> None:
     """Send a test alert to the configured channels (ALERT_* in .env)."""

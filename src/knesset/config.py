@@ -70,6 +70,9 @@ class Settings(BaseSettings):
     soffice: str = "soffice"  # LibreOffice binary (in the app image; on macOS the .app path)
     soffice_workers: int = 4
 
+    backup_dir: Path = Path("backups")  # knesset backup (Phase 12)
+    backup_keep: int = 4  # newest backups kept
+
     log_dir: Path = Path("logs")
     log_retention_days: int = 90
 

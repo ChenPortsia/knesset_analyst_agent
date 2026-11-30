@@ -69,6 +69,23 @@ def test_remote_researcher_returns_the_same_result_as_local(data):  # noqa: F811
     assert budget.by_step["researcher"] == pytest.approx(remote.usage.cost_usd)
 
 
+def test_the_client_calls_the_url_it_was_given_not_the_cards(data):  # noqa: F811
+    """In docker the card says http://127.0.0.1:9102; the orchestrator reaches the agent by its
+    service name and must keep calling that."""
+    hosts = []
+
+    class Recording(httpx.ASGITransport):
+        async def handle_async_request(self, request):
+            hosts.append(request.url.host)
+            return await super().handle_async_request(request)
+
+    task = AgentTask(task_id="t1", agent="researcher", instruction="train")
+    server = Recording(app=a2a.app("researcher", "http://127.0.0.1:9102", TOKEN, Script().models))
+    client = a2a.A2AClient("researcher", URL, TOKEN, server)  # URL: the service name
+    assert client.run(task, Budget(1.0, 12, 90)).error is None
+    assert set(hosts) == {"researcher.test"}  # never the card's 127.0.0.1
+
+
 def test_a_wrong_token_is_a_task_error_not_a_crash(data):  # noqa: F811
     task = AgentTask(task_id="t1", agent="researcher", instruction="train")
     client = a2a.A2AClient("researcher", URL, "wrong", transport("researcher", Script()))

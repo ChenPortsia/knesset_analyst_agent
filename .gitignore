@@ -12,3 +12,4 @@ notebooks/*.ipynb
 .chainlit/translations/*
 !.chainlit/translations/en-US.json
 !.chainlit/translations/he-IL.json
+backups/

@@ -6,7 +6,7 @@ COPY --from=ghcr.io/astral-sh/uv:0.11.0 /uv /usr/local/bin/uv
 ARG TARGETARCH
 ARG SUPERCRONIC_VERSION=v0.2.33
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libreoffice-writer-nogui tzdata curl ca-certificates \
+    && apt-get install -y --no-install-recommends libreoffice-writer-nogui postgresql-client tzdata curl ca-certificates \
     && curl -fsSL -o /usr/local/bin/supercronic \
        "https://github.com/aptible/supercronic/releases/download/${SUPERCRONIC_VERSION}/supercronic-linux-${TARGETARCH}" \
     && chmod +x /usr/local/bin/supercronic \

@@ -2,7 +2,7 @@ COMPOSE := docker compose
 export HOST_UID := $(shell id -u)
 export HOST_GID := $(shell id -g)
 
-.PHONY: refresh ui a2a up down status migrate dbt registry extract chunk speakers links embed ner warm sync sync-full sync-deletes fixtures test lint fmt notebooks psql logs
+.PHONY: backup restore refresh ui a2a up down status migrate dbt registry extract chunk speakers links embed ner warm sync sync-full sync-deletes fixtures test lint fmt notebooks psql logs
 
 .env:
 	cp .env.example .env
@@ -32,6 +32,12 @@ sync-deletes:
 
 fixtures:
 	uv run knesset record-fixtures
+
+backup:  # pg_dump of the knesset and Phoenix databases into ./backups (in the app container)
+	$(COMPOSE) exec -T app knesset backup
+
+restore:  # make restore DIR=backups/<time> — replaces the database (asks first)
+	$(COMPOSE) exec app knesset restore $(DIR)
 
 refresh:  # the incremental refresh in one command (needs an Israeli IP; GPU for embed/ner)
 	uv run --extra embed knesset daily $(ARGS)

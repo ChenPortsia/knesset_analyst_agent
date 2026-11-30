@@ -479,6 +479,20 @@
 - With parallel agents, tool calls are shown only when one agent is running (the stream does not say which task a tool call belongs to); remote (A2A) agents show their result, not their tool calls.
 - The answer arrives whole (the writer returns structured JSON); steps stream.
 
+## Phase 12 — Migration, deployment and remote access (built; the move to the home server to do)
+
+**Built**
+- `knesset backup` / `make backup`: `pg_dump -Fc` of the knesset and Phoenix databases (as the postgres superuser, password in the environment, not the command line) into `backups/<time>/`, with `manifest.json` (row counts of bills, sessions, documents, chunks, embedded chunks, entities, sections, UI users) and `env.template` (the `.env` names, never the values); the newest `BACKUP_KEEP` (4) kept. The scheduler runs it every Sunday at 04:15; the app image has `postgresql-client`, and `./backups` is mounted.
+- `knesset restore <dir>` / `make restore DIR=…`: asks for the database name (destructive), `pg_restore --clean --if-exists`, then compares the row counts with the manifest and fails on any difference.
+- Tested here with a real round trip: backup of the test database, restore into a fresh database, every count equal.
+- A2A in docker: the client now calls the agent at the URL it was given, not the card's `--public-url` (127.0.0.1 on the host), so an orchestrator inside docker reaches `http://agent-analyst:9101` (closes the Phase 8 open item; a test fails without it).
+- `deploy/home-server.md`: WSL2 + Docker Desktop (start at sign-in), `.wslconfig` (20 GB, swap), never sleep and lid does nothing (`powercfg`), power on after AC loss, Autologon; `.env` copied outside git; backup on the Mac → `make up` → `make restore` → `make warm` → notebook 12; Tailscale `serve` for the UI only, with `deploy/tailscale-acl.hujson` (friends reach port 443 of `tag:knesset`); Cloudflare Tunnel + Access as the alternative; off-machine copies of the backups. `deploy/gcp.md`: the fallback (me-west1 VM, check the Knesset answers from it first, never an open port).
+- Notebook `12_deploy` (free; one paid question optional): services, backups on the host, row counts against the newest manifest, keyword search. Run headless here on the test database (8/8 counts).
+- Tests: 163.
+
+**Open (the user, on the home server)**
+- Run the guide: restore tested on the new machine, nightly job, UI and A2A agents running there, two friends logged in remotely, weekly backups seen in notebook 12.
+
 ## Phase 10 — Evaluation (postponed)
 
 Skipped for now at the user's request (29 Nov 2026); the existing eval set (`eval/questions.yaml`, 32 questions, `knesset eval`) keeps working. Open decisions when it resumes: RAGAS or metrics computed in code; how the ~50-item gold set is drafted and reviewed.
@@ -494,6 +508,7 @@ Skipped for now at the user's request (29 Nov 2026); the existing eval set (`eva
 - Tests: 159 (alerts with fake Telegram and SMTP, the failure alert and the failed run record).
 
 **Open**
+- Alerts confirmed on the Mac (30 Nov 2026): `alert-test` sent by email (Gmail, port 587, an app password; an 11-character normal password made Gmail drop the connection at login, so the failure now logs the server's reply and the step).
 - To confirm on the Mac: two consecutive nightly runs succeed and new sessions are searchable the next morning (notebook 11).
 - A large backlog (e.g. after weeks without a refresh) embeds slowly on CPU: run `make refresh` natively on the GPU first.
 - Document summaries (PLAN step 7) are not built: a paid model call per document; enrichment tiers 2–3 became structure + NER (Phase 5 plan change).
