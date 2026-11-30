@@ -27,15 +27,20 @@ def send(subject: str, body: str) -> list[str]:
         msg["Subject"], msg["To"] = subject, s.alert_email_to
         msg["From"] = s.alert_email_from or s.alert_smtp_user or s.alert_email_to
         msg.set_content(body)
+        ssl = s.alert_smtp_port == 465  # 465: TLS from the start; 587: STARTTLS
         try:
-            with smtplib.SMTP(s.alert_smtp_host, s.alert_smtp_port, timeout=15) as smtp:
-                smtp.starttls()
+            client = smtplib.SMTP_SSL if ssl else smtplib.SMTP
+            with client(s.alert_smtp_host, s.alert_smtp_port, timeout=15) as smtp:
+                if not ssl:
+                    smtp.starttls()
                 if s.alert_smtp_user:
                     smtp.login(s.alert_smtp_user, s.alert_smtp_password)
                 smtp.send_message(msg)
             sent.append("email")
-        except (OSError, smtplib.SMTPException) as e:
-            log.warning("alert_failed", channel="email", error=type(e).__name__)
+        except (OSError, smtplib.SMTPException) as e:  # the server's reply, never the password
+            where = f"{s.alert_smtp_host}:{s.alert_smtp_port}"
+            log.warning("alert_failed", channel="email", error=type(e).__name__,
+                        detail=str(e)[:200], server=where)  # fmt: skip
     if not sent:
         log.warning("alert_not_sent", subject=subject)
     return sent

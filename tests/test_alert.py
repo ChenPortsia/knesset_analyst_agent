@@ -52,6 +52,9 @@ def test_telegram_and_email(monkeypatch):
     assert posts[0][0].endswith("/bottok/sendMessage") and posts[0][1]["chat_id"] == "42"
     assert "extract: failed" in posts[0][1]["text"]
     assert mails[0]["Subject"] == "daily failed" and mails[0]["To"] == "admin@test"
+    configure(monkeypatch, ALERT_TELEGRAM_TOKEN="", ALERT_SMTP_PORT="465")
+    monkeypatch.setattr(alert.smtplib, "SMTP_SSL", SMTP)  # port 465: TLS, no STARTTLS
+    assert alert.send("s", "b") == ["email"]
 
 
 def test_a_failed_send_does_not_raise(monkeypatch):
