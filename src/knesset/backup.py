@@ -72,9 +72,14 @@ def backup(keep: int | None = None, runner=subprocess.run) -> Path:
     folder = root / datetime.now().strftime("%Y-%m-%d_%H%M")
     folder.mkdir(parents=True, exist_ok=True)
     dbs = databases()
-    for db in dbs:
-        args, env = admin(db)
-        runner(["pg_dump", "-Fc", *args, "-f", str(folder / f"{db}.dump")], env=env, check=True)
+    try:
+        for db in dbs:
+            args, env = admin(db)
+            runner(["pg_dump", "-Fc", *args, "-f", str(folder / f"{db}.dump")], env=env,
+                   check=True)  # fmt: skip
+    except BaseException:
+        shutil.rmtree(folder)  # no half backup left behind
+        raise
     manifest = {"created": datetime.now().isoformat(timespec="seconds"), "databases": dbs,
                 "counts": counts()}  # fmt: skip
     (folder / "manifest.json").write_text(json.dumps(manifest, indent=2))

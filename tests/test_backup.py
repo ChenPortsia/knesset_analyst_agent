@@ -3,6 +3,7 @@ checked against the manifest, old backups pruned, no secret in the env template.
 
 import json
 import shutil
+import subprocess
 from pathlib import Path
 
 import psycopg
@@ -55,6 +56,19 @@ def test_old_backups_are_pruned_and_secrets_never_copied(db, tmp_path, monkeypat
     folder = backup.backup(keep=2, runner=lambda cmd, env, check: Path(cmd[-1]).write_bytes(b"x"))
     assert sorted(p.name for p in tmp_path.iterdir()) == ["2020-01-02_0000", folder.name]
     assert (folder / "env.template").read_text() == "ANTHROPIC_API_KEY=\nDB_NAME=\n"
+
+
+def test_a_failed_dump_leaves_no_folder(db, tmp_path, monkeypatch):
+    monkeypatch.setenv("BACKUP_DIR", str(tmp_path))
+    settings.cache_clear()
+
+    def crash(cmd, env, check):
+        Path(cmd[-1]).write_bytes(b"half")
+        raise subprocess.CalledProcessError(1, cmd)
+
+    with pytest.raises(subprocess.CalledProcessError):
+        backup.backup(runner=crash)
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_restore_asks_for_the_database_name(db, tmp_path):
