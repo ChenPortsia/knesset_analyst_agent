@@ -18,6 +18,11 @@ Data moves from the Mac with a backup; nothing is recomputed.
 
    Then `wsl --shutdown` and start Docker Desktop again. The database needs ~3 GB of shared
    buffers for the vector index (`DB_SHARED_BUFFERS` in `.env`) plus the models on CPU.
+   **Disk:** the database volume, the images and the build cache share Docker's virtual disk.
+   Give it at least 3× the database size plus ~30 GB for images (Docker Desktop → Settings →
+   Resources → disk limit); when it fills up, Postgres stops ("No space left on device").
+   `docker builder prune -af` and `docker image prune -f` free space safely; never
+   `docker volume prune` or `docker system prune --volumes` (they delete the database).
 3. **Never sleep.** In an admin PowerShell:
 
    ```powershell

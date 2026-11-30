@@ -490,6 +490,8 @@
 - Notebook `12_deploy` (free; one paid question optional): services, backups on the host, row counts against the newest manifest, keyword search. Run headless here on the test database (8/8 counts).
 - Tests: 163.
 
+- First backup on the Mac (30 Nov 2026) crashed Postgres: "No space left on device" — Docker Desktop's virtual disk (database volume, images, build cache) was full after the image builds; the Mac had 526 GB free. Fixes: the guide sizes Docker's disk (≥ 3× the database + images) and lists the safe cleanups; `knesset backup` checks free space before dumping and removes a half-written folder on failure.
+
 **Open (the user, on the home server)**
 - Run the guide: restore tested on the new machine, nightly job, UI and A2A agents running there, two friends logged in remotely, weekly backups seen in notebook 12.
 
