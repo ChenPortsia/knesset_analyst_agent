@@ -9,11 +9,13 @@ committee and plenum protocols (Knessets 25–26 for now).
 - **Filters:** the settings icon in the message box narrows answers by Knesset, committee,
   dates and document type.
 - **Feedback:** thumbs up or down (with a comment) on each answer helps check and improve them.
-- **Tabs** (the selector at the top): **Ask** the agents, with a live diagram of the agent flow
-  in the side panel (and, with "show internals" in the settings, each sub-agent's task, tool
-  calls and findings, the checker and the drafts); **Retrieval lab** (a search stage by stage);
-  **Data & loading**; **Semantic layer + tools** (run a metric or tool, see its SQL); **Under
-  the hood** (models, memory, a checker demo, the latest eval).
+- **The chat** shows a live diagram of the agent flow in the side panel (and, with "show
+  internals" in the settings, each sub-agent's task, tool calls and findings, the checker and
+  the drafts).
+- **More pages** (the links at the top): **Retrieval lab** (a search stage by stage); **Data &
+  loading**; **Semantic layer + tools** (run a metric or tool, see its SQL); **Under the hood**
+  (models, memory, a checker demo, the latest eval); **על המערכת** (the agents and tools, in
+  Hebrew).
 - **Limits:** each user has a daily number of questions and a monthly budget.
 
 Questions and answers are stored with your account and traced (Phoenix) to check the answers.

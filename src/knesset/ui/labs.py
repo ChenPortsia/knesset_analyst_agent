@@ -1,4 +1,4 @@
-"""Data for the UI's demo tabs, as plain functions (no Chainlit, so they are testable):
+"""Data for the UI's pages (ui/pages.py), as plain functions (no Chainlit, so they are testable):
 the retrieval pipeline stage by stage, the data and its loading, the semantic layer and tools,
 and what runs under the hood."""
 
@@ -226,7 +226,7 @@ def hebrew() -> dict:
 
 
 def agent_map() -> dict:
-    """The agents and their tools for the diagram (public/elements/AgentMap.jsx), from the code:
+    """The agents and their tools for the diagram on the על המערכת page, from the code:
     the tools each agent has (tools/lc.py), its model and effort (agents.yaml), where it runs
     (local or A2A), with the Hebrew names and roles (agents_he.yaml)."""
     from knesset.tools.lc import AGENT_TOOLS

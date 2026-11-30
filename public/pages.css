@@ -1,0 +1,46 @@
+/* The /pages/… pages of the UI (ui/pages.py): light and dark, tables, cards, the agents diagram. */
+:root { color-scheme: light dark; --bg: #fff; --fg: #111; --muted: #666; --line: #ddd;
+        --card: #f6f6f8; --accent: #e11d48; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --bg: #18181b; --fg: #eee; --muted: #a1a1aa; --line: #3f3f46;
+                                    --card: #27272a; } }
+:root[data-theme="dark"] { --bg: #18181b; --fg: #eee; --muted: #a1a1aa; --line: #3f3f46;
+                           --card: #27272a; color-scheme: dark; }
+:root[data-theme="light"] { color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg);
+       font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Arial, sans-serif; }
+nav { display: flex; gap: 4px; flex-wrap: wrap; padding: 10px 16px; border-bottom: 1px solid var(--line);
+      position: sticky; top: 0; background: var(--bg); z-index: 1; }
+nav a { color: var(--fg); text-decoration: none; padding: 6px 12px; border-radius: 8px; }
+nav a.on { background: var(--accent); color: #fff; }
+nav a:hover:not(.on) { background: var(--card); }
+main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+h1 { font-size: 26px; margin: 8px 0 4px; } h2 { font-size: 19px; margin: 28px 0 8px; }
+.lead { color: var(--muted); margin: 0 0 16px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px;
+        margin: 10px 0; }
+.grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.stat b { display: block; font-size: 22px; } .stat span { color: var(--muted); font-size: 13px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: start;
+         unicode-bidi: plaintext; vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+.scroll { overflow-x: auto; }
+form { display: flex; gap: 8px; margin: 8px 0 16px; }
+input[type=text] { flex: 1; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line);
+                   background: var(--bg); color: var(--fg); font-size: 15px; unicode-bidi: plaintext; }
+button { padding: 9px 16px; border-radius: 10px; border: 0; background: var(--accent); color: #fff;
+         font-size: 15px; cursor: pointer; }
+.chips a { display: inline-block; margin: 2px 4px 2px 0; padding: 3px 10px; border-radius: 999px;
+           border: 1px solid var(--line); color: var(--fg); text-decoration: none; font-size: 13px; }
+.hit { font-weight: 700; } .ctx { color: var(--muted); }
+pre { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px;
+      overflow-x: auto; font-size: 12px; direction: ltr; text-align: left; }
+.agent { border: 2px solid; border-radius: 12px; padding: 12px; }
+.agent .meta { font-size: 12px; color: var(--muted); direction: ltr; }
+.tool { display: inline-block; font-size: 12px; padding: 1px 7px; margin: 2px; border-radius: 6px;
+        border: 1px solid var(--line); direction: ltr; cursor: help; }
+.arrow { text-align: center; color: var(--muted); margin: 6px 0; }
+.ok { color: #059669; font-weight: 600; } .bad { color: #dc2626; font-weight: 600; }
+.md p, .md li { unicode-bidi: plaintext; }

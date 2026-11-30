@@ -1,5 +1,5 @@
-"""The UI's demo tabs: retrieval stage by stage, the data overview, the semantic layer and
-tools, under the hood; the live flow diagram and the sub-agent conversations."""
+"""The data behind the UI's pages: retrieval stage by stage, the data overview, the semantic
+layer and tools, under the hood; the live flow diagram and the sub-agent conversations."""
 
 import pytest
 from test_search import chunks, encode  # noqa: F401

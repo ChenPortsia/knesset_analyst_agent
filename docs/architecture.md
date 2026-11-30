@@ -33,7 +33,7 @@ what it has and that it stopped.
 Each specialist is a LangChain `create_agent` subgraph with the tools in
 `src/knesset/tools/lc.py` (`AGENT_TOOLS`); models and effort in
 `src/knesset/agents/agents.yaml`. The UI's "על המערכת" tab draws the same picture from the code
-(`ui/labs.py` `agent_map()`, `public/elements/AgentMap.jsx`), with a Hebrew line per agent
+(`ui/labs.py` `agent_map()`, drawn by `ui/pages.py`), with a Hebrew line per agent
 and tool (`ui/agents_he.yaml`; a test fails when a tool has none).
 
 ```mermaid
@@ -138,11 +138,14 @@ flowchart LR
 - Element contents (source panels, tables, charts) are kept in `app.files` (`ui/files.py`) and
   served only to the conversation's owner, so reopened conversations show them.
 
-**Tabs** (Chainlit chat profiles; their data in `ui/labs.py`, plain functions):
+**Pages.** The chat, and five server-rendered pages under `/pages/…` (`ui/pages.py`, behind the
+chat's login cookie; their data in `ui/labs.py`, plain functions), linked from the chat's
+header (`[[UI.header_links]]` in `.chainlit/config.toml`) and from a nav bar on each page.
+Charts use plotly's own JS, served at `/pages/plotly.js` (no CDN).
 
-| Tab | Shows |
+| Page | Shows |
 |---|---|
-| Ask | the agents; a live diagram of the flow in the side panel (`AgentFlow.jsx`, fed by `render.Flow` from the graph's stream); "show internals" adds each sub-agent's task, tool calls, findings, the checker and the drafts |
+| Ask (the chat) | the agents; a live diagram of the flow in the side panel (`AgentFlow.jsx`, fed by `render.Flow` from the graph's stream); "show internals" adds each sub-agent's task, tool calls, findings, the checker and the drafts |
 | Retrieval lab | a search stage by stage: keyword and vector rankings, RRF fusion, reranking, passages with neighbours, time per stage |
 | Data & loading | freshness, coverage per Knesset, last run per pipeline step, last sync per source table, largest tables |
 | Semantic layer + tools | metrics, glossary and routes; run a metric or tool and see its SQL and result |
@@ -206,7 +209,7 @@ flowchart LR
 | Tools per agent | `src/knesset/tools/lc.py` (`AGENT_TOOLS`) |
 | **Semantic layer** | `src/knesset/semantic.yaml` (glossary, entities, metrics, routes); `knesset/semantic.py` |
 | Models and effort | `src/knesset/agents/agents.yaml` |
-| UI, its tabs and their data | `src/knesset/ui/app.py`, `ui/labs.py`, `ui/render.py`; custom elements `public/elements/AgentFlow.jsx`, `AgentMap.jsx` |
+| UI, its pages and their data | `src/knesset/ui/app.py` (chat), `ui/pages.py` (pages), `ui/labs.py`, `ui/render.py`; `public/elements/AgentFlow.jsx`, `public/pages.css`, `public/icons/` |
 | Hebrew descriptions | `docs/about.he.md` (data, flow, reliability), `src/knesset/ui/agents_he.yaml` (agents and tools), `chainlit_he-IL.md` (README) |
 | Committee metadata | dbt `marts.fct_committee_session_profile`, `marts.fct_committee_profile` |
 | Nightly refresh, alerts, backups | `src/knesset/daily.py`, `alert.py`, `backup.py`; `deploy/crontab` |

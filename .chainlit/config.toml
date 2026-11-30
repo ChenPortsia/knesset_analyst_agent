@@ -193,5 +193,42 @@ default_avatar_file_url = ""
 #     url = "https://github.com/Chainlit/chainlit/issues"
 #     target = "_blank" (default)  # Optional: "_self", "_parent", "_top".
 
+
+# The other pages (ui/pages.py), opened in the same tab
+[[UI.header_links]]
+    name = "Retrieval lab"
+    display_name = "Retrieval lab"
+    icon_url = "/public/icons/retrieval.svg"
+    url = "/pages/retrieval"
+    target = "_self"
+
+[[UI.header_links]]
+    name = "Data & loading"
+    display_name = "Data & loading"
+    icon_url = "/public/icons/data.svg"
+    url = "/pages/data"
+    target = "_self"
+
+[[UI.header_links]]
+    name = "Semantic layer + tools"
+    display_name = "Semantic layer + tools"
+    icon_url = "/public/icons/semantic.svg"
+    url = "/pages/semantic"
+    target = "_self"
+
+[[UI.header_links]]
+    name = "Under the hood"
+    display_name = "Under the hood"
+    icon_url = "/public/icons/hood.svg"
+    url = "/pages/hood"
+    target = "_self"
+
+[[UI.header_links]]
+    name = "על המערכת"
+    display_name = "על המערכת"
+    icon_url = "/public/icons/about.svg"
+    url = "/pages/about"
+    target = "_self"
+
 [meta]
 generated_by = "2.12.0"
