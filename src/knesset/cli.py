@@ -631,6 +631,12 @@ def dbt(ctx: typer.Context) -> None:
     os.environ.update(
         DB_HOST=s.db_host, DB_PORT=str(s.db_port), DB_NAME=s.db_name, ETL_PASSWORD=s.etl_password
     )
+    # dbt's own output under the logs folder: in the containers dbt/ belongs to root and the
+    # process runs as the host user, so dbt/target and dbt/logs cannot be written there
+    out = s.log_dir if s.log_dir.is_absolute() else Path.cwd() / s.log_dir
+    os.environ.setdefault("DBT_TARGET_PATH", str(out / "dbt-run" / "target"))
+    os.environ.setdefault("DBT_LOG_PATH", str(out / "dbt-run" / "logs"))
+    os.environ.setdefault("DBT_SEND_ANONYMOUS_USAGE_STATS", "false")  # no .user.yml in dbt/
     args = ctx.args or ["build"]
     with log.run("dbt", args=args):
         result = dbtRunner().invoke(

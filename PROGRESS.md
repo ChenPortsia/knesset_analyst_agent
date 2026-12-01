@@ -537,6 +537,7 @@ Skipped for now at the user's request (29 Nov 2026); the existing eval set (`eva
 
 **Open**
 - Alerts confirmed on the Mac (30 Nov 2026): `alert-test` sent by email (Gmail, port 587, an app password; an 11-character normal password made Gmail drop the connection at login, so the failure now logs the server's reply and the step).
+- First nightly run (1 Dec 2026): every step ok except `dbt` (exit 1), so `links` and `dbt-profiles` were blocked — the alert email arrived. Cause (most likely): in the containers `dbt/` belongs to root and the process runs as the host user, so dbt could not write `dbt/target` and `dbt/logs`. Fixed: `knesset dbt` points `DBT_TARGET_PATH` / `DBT_LOG_PATH` under the logs folder (`logs/dbt-run/`) and turns dbt's usage stats off (no `.user.yml` in `dbt/`).
 - To confirm on the Mac: two consecutive nightly runs succeed and new sessions are searchable the next morning (notebook 11).
 - A large backlog (e.g. after weeks without a refresh) embeds slowly on CPU: run `make refresh` natively on the GPU first.
 - Document summaries (PLAN step 7) are not built: a paid model call per document; enrichment tiers 2–3 became structure + NER (Phase 5 plan change).

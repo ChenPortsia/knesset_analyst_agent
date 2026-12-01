@@ -222,12 +222,16 @@ def q(sql: str) -> list[tuple]:
         return conn.execute(sql).fetchall()
 
 
-def test_dbt_build(db, monkeypatch):
+def test_dbt_build(db, monkeypatch, tmp_path):
     monkeypatch.setattr(tracing, "setup", lambda: None)
+    for var in ("DBT_TARGET_PATH", "DBT_LOG_PATH"):
+        monkeypatch.delenv(var, raising=False)
     load_raw()
     load_text()
     result = CliRunner().invoke(app, ["dbt", "build"])
     assert result.exit_code == 0, result.output
+    # dbt writes under the logs folder, not into dbt/ (read-only for the containers' user)
+    assert (tmp_path / "logs" / "dbt-run" / "target" / "manifest.json").exists()
 
     # Faction at the time of each vote, including a vote on the last day of a membership.
     assert q("select vote_result_id, faction_id from marts.fct_vote_result order by 1") == [
