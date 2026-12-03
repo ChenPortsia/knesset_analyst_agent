@@ -1,6 +1,8 @@
 """The UI's pages (/pages/…): each renders its sections from the data, carries the shared nav,
 and needs the chat's login; the routes sit ahead of Chainlit's catch-all page."""
 
+import json
+
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from test_search import chunks, encode  # noqa: F401
@@ -9,6 +11,11 @@ from test_tools import data  # noqa: F401
 
 from knesset import search
 from knesset.ui import pages
+
+
+def test_the_loader_fetches_the_body_with_the_query():
+    html = pages.LOADER.format(src=json.dumps("/pages/retrieval/body?q=x"))
+    assert 'fetch("/pages/retrieval/body?q=x"' in html and "Loading…" in html
 
 
 def test_layout_marks_the_page_and_links_all_of_them():
@@ -30,7 +37,9 @@ def test_retrieval_page(data, monkeypatch):  # noqa: F811
 
 
 def test_data_semantic_and_about_pages(marts):  # noqa: F811
-    assert "Coverage per Knesset" in pages.render_data()
+    data_html = pages.render_data()
+    assert "Coverage per Knesset" in data_html and "Nightly runs" in data_html
+    assert "היקף הנתונים" in data_html
     html = pages.render_semantic("bills_passed by=initiator knesset=25 limit=5")
     assert "metric bills_passed" in html and "<pre>select" in html and "דוד ביטן" in html
     assert 'class="bad"' in pages.render_semantic("nothing")  # an error, shown on the page
@@ -57,6 +66,8 @@ def test_pages_need_the_login_and_come_before_the_catch_all():
     assert response.status_code == 307 and response.headers["location"] == "/login"
     assert client.post("/pages/hood/checker", follow_redirects=False).status_code == 303
     assert client.get("/anything").json() == {"page": "chat"}
+    assert client.get("/pages/data/body").status_code == 401  # the content needs the login too
+    assert client.get("/pages/scope.json").status_code == 401
     assert client.get("/pages/plotly.js").headers["content-type"].startswith("text/javascript")
 
 

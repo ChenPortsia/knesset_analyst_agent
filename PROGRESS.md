@@ -497,6 +497,12 @@
 - **Prompts:** each agent's system prompt exactly as `specialist.prompt()` builds it (common.md + its prompt + its part of the semantic layer), its size, its parts, and its tools with their full descriptions.
 - Header links and icons for the three; docs, both READMEs and the Hebrew page updated. Tests: 182.
 
+**UI round (3 Dec 2026, the user)**
+- Answers: the planner records `assumptions` where a question leaves something open (the period, the Knesset, what counts) — shown under the answer ("הנחות" / "Assumptions", added after the check) and given to the writer; the writer returns 2–3 `follow_ups`, shown as buttons that ask in the same conversation (the CLI prints them).
+- Chat: a "⏳ … working" line that follows the run and ends "✓ done in N s"; the live diagram's nodes expand to what each step was asked, found and used, the checker's "Why it failed", the drafts, and link to their system prompt on the Prompts page; under every answer, collapsible "Findings" and "Check: passed / failed — why" sections (internals still add the full conversations); Hebrew starter questions; a data-scope line on the start screen (`public/scope.js` + `/pages/scope.json`).
+- Pages: every page opens at once with a spinner and loads its content from `/pages/<name>/body` (scripts run in order, so charts still draw); Data opens with the nightly runs, each expandable to its steps, then every step run of 30 days, the scope, coverage, syncs and tables; על המערכת has the same layout as the others with its content right to left; shorter header labels.
+- Checked live with the fake models (the answer with assumptions, follow-up buttons, failed check and its reasons, the diagram's details, the scope line, the loader, the chart, the Data runs, על המערכת). Tests: 187.
+
 **Open**
 - To do on the Mac: real questions in the UI, two users with separate histories, notebook 09 with Phoenix.
 - Fixed (30 Nov 2026): element contents (source panels, tables, CSV, charts) are stored in `app.files` through a Chainlit storage client (`ui/files.py`, migration `009_files_app.sql`), so a reopened conversation shows them again; `/files/<key>` serves a file only to the owner of its thread (404 otherwise). Checked live: a reopened thread shows the chunk panel, table and CSV. The files are in the backups with the rest of the database.

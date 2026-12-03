@@ -144,6 +144,7 @@ cot = "full"
 # Specify a CSS file that can be used to customize the user interface.
 # The CSS file can be served from the public directory or via an external link.
 custom_css = "/public/rtl.css"
+custom_js = "/public/scope.js"  # the data's scope on the start screen
 
 # Specify additional attributes for a custom CSS file
 # custom_css_attributes = "media=\"print\""
@@ -197,42 +198,42 @@ default_avatar_file_url = ""
 # The other pages (ui/pages.py), opened in the same tab
 [[UI.header_links]]
     name = "Retrieval lab"
-    display_name = "Retrieval lab"
+    display_name = "Retrieval"
     icon_url = "/public/icons/retrieval.svg"
     url = "/pages/retrieval"
     target = "_self"
 
 [[UI.header_links]]
     name = "Data & loading"
-    display_name = "Data & loading"
+    display_name = "Data"
     icon_url = "/public/icons/data.svg"
     url = "/pages/data"
     target = "_self"
 
 [[UI.header_links]]
     name = "Semantic layer + tools"
-    display_name = "Semantic layer + tools"
+    display_name = "Semantic"
     icon_url = "/public/icons/semantic.svg"
     url = "/pages/semantic"
     target = "_self"
 
 [[UI.header_links]]
     name = "Under the hood"
-    display_name = "Under the hood"
+    display_name = "Internals"
     icon_url = "/public/icons/hood.svg"
     url = "/pages/hood"
     target = "_self"
 
 [[UI.header_links]]
     name = "NER lab"
-    display_name = "NER lab"
+    display_name = "NER"
     icon_url = "/public/icons/ner.svg"
     url = "/pages/ner"
     target = "_self"
 
 [[UI.header_links]]
     name = "Trace explorer"
-    display_name = "Trace explorer"
+    display_name = "Traces"
     icon_url = "/public/icons/traces.svg"
     url = "/pages/traces"
     target = "_self"

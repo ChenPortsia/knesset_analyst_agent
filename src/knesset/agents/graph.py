@@ -59,11 +59,22 @@ class Task(BaseModel):
 class Plan(BaseModel):
     clarification: str = Field(description="A question for the user if the request is unclear")
     tasks: list[Task]
+    assumptions: list[str] = Field(
+        default_factory=list,
+        description="Choices you made because the question left them open (the period, the "
+        "Knesset, what counts) — one short sentence each, in the question's language; "
+        "empty when the question said it all",
+    )
 
 
 class Draft(BaseModel):
     answer: str = Field(description="The answer in the question's language, citing [n]")
     caveats: str = Field(description="What is uncertain or missing; empty if nothing")
+    follow_ups: list[str] = Field(
+        default_factory=list,
+        description="2–3 short questions the user could ask next to go deeper, in the "
+        "question's language, answerable from the same data",
+    )
 
 
 def extend(left: list | None, right: list | None) -> list:
@@ -77,6 +88,7 @@ class State(TypedDict, total=False):
     ui_filters: dict[str, Any]
     conversation: Annotated[list[dict], add]  # earlier turns in this thread (checkpointed)
     plan: list[dict]
+    assumptions: list[str]  # what the plan assumed where the question was open
     round: int
     clarification: str
     results: Annotated[list[dict], extend]  # AgentResult per task
@@ -268,7 +280,8 @@ def traced(name: str, step: Callable, guard: bool = True) -> Callable:
 
 def start(state: State, runtime: Runtime[Context]) -> State:
     """A new question: clear the previous question's working state (the conversation stays)."""
-    return {"plan": [], "round": 0, "clarification": "", "results": None, "draft": {},
+    return {"plan": [], "assumptions": [], "round": 0, "clarification": "", "results": None,
+            "draft": {},
             "sources": [], "verdict": {}, "redelegated": False, "revised": False, "limit": "",
             "answer": ""}  # fmt: skip
 
@@ -318,7 +331,11 @@ def plan(state: State, runtime: Runtime[Context]) -> State:
     if rnd > 1:  # a re-plan: keep task ids unique across rounds
         for t in tasks:
             t["id"], t["depends_on"] = f"r{rnd}.{t['id']}", [f"r{rnd}.{d}" for d in t["depends_on"]]
-    update: State = {"plan": tasks, "clarification": result.clarification, "round": rnd}
+    assumed = (
+        (state.get("assumptions") or []) + result.assumptions if rnd > 1 else result.assumptions
+    )
+    update: State = {"plan": tasks, "clarification": result.clarification, "round": rnd,
+                     "assumptions": assumed}  # fmt: skip
     return update | ({"redelegated": True} if state.get("verdict") else {})
 
 
@@ -369,7 +386,9 @@ def specialist(payload: TaskState, runtime: Runtime[Context]) -> State:
         result: AgentResult = client_for(t["agent"]).run(task, ctx.budget, ctx.models)
     runtime.stream_writer({"agent": t["agent"], "task": t["id"], "status": "done",
                            "findings": len(result.findings), "error": result.error,
-                           "cost_usd": round(result.usage.cost_usd, 4)})  # fmt: skip
+                           "cost_usd": round(result.usage.cost_usd, 4),
+                           "claims": [f.claim for f in result.findings],  # for the live diagram
+                           "tools": [a.get("tool") for a in result.artifacts]})  # fmt: skip
     return {"results": [result.model_dump()]}
 
 
@@ -423,6 +442,9 @@ def draft(state: State, runtime: Runtime[Context]) -> State:
     ctx.budget.step("draft")
     sources = sources_of(state["results"])
     rest = f"Question: {state['question']}\n\nWrite the answer from the findings above."
+    if assumed := state.get("assumptions"):  # shown under the answer; frame it accordingly
+        rest += "\n\nThe plan assumed (they are listed under your answer):\n" + "\n".join(
+            f"- {a}" for a in assumed)  # fmt: skip
     result = write(ctx, "draft", evidence(state["results"], sources), rest, state["question"])
     return {"draft": result.model_dump(), "sources": sources}
 
@@ -518,6 +540,9 @@ def finish(state: State, runtime: Runtime[Context]) -> State:
         notes.append(f"Stopped early: {state['limit']}.")
     if notes:
         answer += "\n\n" + "\n".join(f"⚠ {n}" for n in notes)
+    if assumed := state.get("assumptions"):  # after the check: they are choices, not claims
+        title = "הנחות" if language(state["question"]) == "Hebrew" else "Assumptions"
+        answer += f"\n\n**{title}:**\n" + "\n".join(f"- {a}" for a in assumed)
     answer, sources = renumber(answer, sources)
     turn = {"question": state["question"], "answer": answer}
     return {"answer": answer, "sources": sources, "conversation": [turn]}
@@ -652,6 +677,8 @@ def ask(
         "verdict": final.get("verdict"),
         "results": final.get("results", []),
         "revised": bool(final.get("revised")),
+        "assumptions": final.get("assumptions") or [],
+        "follow_ups": (final.get("draft") or {}).get("follow_ups") or [],
         "cost_by_step": {k: round(v, 5) for k, v in ctx.budget.by_step.items()},
         "usage": ctx.budget.usage.model_dump() | {"steps": ctx.budget.steps,
                                                   "seconds": round(time.monotonic() - started, 1)},

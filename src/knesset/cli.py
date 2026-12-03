@@ -381,6 +381,8 @@ def ask(
             thread_id = done["thread_id"]
             resume = typer.prompt(f"?      {done['interrupt']['question']}")
         typer.echo(f"\n{done['answer']}\n")
+        for q in done.get("follow_ups", []):
+            typer.echo(f"→ {q}")
         for s in done["sources"]:
             typer.echo(f"[{s['n']}] {s['type']} {s['ref'][:120]} {s.get('url') or ''}")
         u = done["usage"]

@@ -412,3 +412,57 @@ def prompts() -> list[dict]:
                               ("its part of the semantic layer", brief(name) or "(none)")],
                     "tools": tools})  # fmt: skip
     return out
+
+
+# --- Scope -------------------------------------------------------------------------------------
+
+
+def scope() -> dict:
+    """What the data covers, in a few numbers: the Knessets of the structured data and of the
+    protocol texts, protocols and chunks, the last nightly refresh. Cheap (no chunk scan)."""
+    s = settings()
+
+    def one(sql: str) -> Any:
+        try:
+            with connect(autocommit=True) as conn:
+                return conn.execute(sql).fetchone()[0]
+        except Exception:  # noqa: BLE001 — a table not there yet: leave the number out
+            return None
+
+    first, last = (one("select min(knesset_num) from marts.fct_bill"),
+                   one("select max(knesset_num) from marts.fct_bill"))  # fmt: skip
+    texts = ", ".join(str(k) for k in sorted(s.knessets))
+    span = (f"{first}–{last}" if first != last else str(first)) if first and last else ""
+    out = {"structured": span, "texts": texts,
+           "documents": one("select count(*) from text.documents where status = 'done'"),
+           "chunks": one("select n_live_tup from pg_stat_user_tables where schemaname = 'text' "
+                         "and relname = 'chunks'"),
+           "refreshed": one("select max(started_at)::date from ops.runs where step = 'daily'")
+           or one("select max(updated_at)::date from ops.sync_state")}  # fmt: skip
+    parts = ["נתונים מובנים (הצעות חוק, הצבעות, ישיבות, שאילתות, תפקידים)"
+             + (f" מהכנסות {out['structured']}" if "–" in out["structured"]
+                else f" מהכנסת {out['structured']}" if out["structured"] else ""),
+             f"טקסט הפרוטוקולים מהכנסות {texts}"]  # fmt: skip
+    if out["documents"]:
+        parts.append(f"{out['documents']:,} מסמכים, {out['chunks'] or 0:,} קטעים")
+    if out["refreshed"]:
+        parts.append(f"עודכן לאחרונה {out['refreshed']}")
+    out["text"] = "היקף הנתונים: " + " · ".join(parts)
+    return out
+
+
+def run_history(n_daily: int = 14, n_runs: int = 80) -> dict[str, pd.DataFrame]:
+    """The nightly runs (`knesset daily`) and the pipeline step runs of the last 30 days: when,
+    how long, status, rows and errors (ops.runs). Cheap; not cached."""
+    daily = frame(f"""
+        select run_id, started_at, finished_at, status,
+               round(extract(epoch from finished_at - started_at) / 60, 1) as minutes,
+               params->'skip' as skipped, left(error, 300) as error
+        from ops.runs where step = 'daily' order by started_at desc limit {int(n_daily)}""")
+    steps = frame(f"""
+        select run_id, step, started_at, finished_at, status,
+               round(extract(epoch from finished_at - started_at)) as seconds, rows_in, rows_out,
+               left(error, 300) as error
+        from ops.runs where step <> 'daily' and started_at > now() - interval '30 days'
+        order by started_at desc limit {int(n_runs) * 5}""")  # fmt: skip
+    return {"daily": daily, "steps": steps}

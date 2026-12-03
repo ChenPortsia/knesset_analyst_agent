@@ -4,6 +4,7 @@ cookie); the data comes from ui/labs.py. Each `render_*` returns the page body, 
 testable without a server."""
 
 import asyncio
+import json
 from html import escape
 from pathlib import Path
 from typing import Any
@@ -11,7 +12,7 @@ from typing import Any
 import pandas as pd
 from chainlit.auth import authenticate_user, reuseable_oauth
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from markdown_it import MarkdownIt
 
 from knesset.ui import labs, users
@@ -40,6 +41,7 @@ def table(df: Any) -> str:
     for col in df.columns:
         if pd.api.types.is_datetime64_any_dtype(df[col]):
             df[col] = df[col].dt.strftime("%Y-%m-%d %H:%M")
+    df = df.astype(object).where(df.notna(), "")  # empty cells blank, not "None"
     return f'<div class="scroll">{df.to_html(index=False, escape=True, na_rep="", border=0)}</div>'
 
 
@@ -51,14 +53,38 @@ def layout(active: str, title: str, lead: str, body: str, rtl: bool = False) -> 
     links = ['<a href="/">Ask</a>'] + [
         f'<a href="/pages/{key}" class="{"on" if key == active else ""}">{escape(name)}</a>'
         for key, name in PAGES.items()]  # fmt: skip
-    direction = ' dir="rtl"' if rtl else ""
     head = (f'<meta charset="utf-8"><meta name="viewport" content="width=device-width, '
             f'initial-scale=1"><title>{escape(title)} · Knesset analyst</title>'
             f'<link rel="stylesheet" href="/public/pages.css">{THEME}')  # fmt: skip
     nav = "".join(links)
-    return (f'<!doctype html><html lang="{"he" if rtl else "en"}"{direction}><head>{head}</head>'
-            f"<body><nav>{nav}</nav><main><h1>{escape(title)}</h1>"
-            f'<p class="lead">{lead}</p>{body}</main></body></html>')  # fmt: skip
+    inner = f'<h1>{escape(title)}</h1><p class="lead">{lead}</p>{body}'
+    if rtl:  # the same layout as every page; only the Hebrew content reads right to left
+        inner = f'<div dir="rtl" lang="he">{inner}</div>'
+    return (f'<!doctype html><html lang="en"><head>{head}</head>'
+            f"<body><nav>{nav}</nav><main>{inner}</main></body></html>")  # fmt: skip
+
+
+LOADER = """<div id="content"><div class="loading"><span class="spinner"></span> Loading…</div>
+</div>
+<script>
+fetch({src}, {{credentials: "same-origin"}})
+  .then(r => r.text())
+  .then(async html => {{
+    const box = document.getElementById("content");
+    box.innerHTML = html;
+    // innerHTML does not run scripts (charts): run them in order, waiting for each library
+    for (const old of [...box.querySelectorAll("script")]) {{
+      const s = document.createElement("script");
+      [...old.attributes].forEach(a => s.setAttribute(a.name, a.value));
+      s.textContent = old.textContent;
+      const loaded = s.src ? new Promise(ok => {{ s.onload = s.onerror = ok; }}) : null;
+      old.replaceWith(s);
+      if (loaded) await loaded;
+    }}
+    if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+  }})
+  .catch(e => {{ document.getElementById("content").textContent = "Failed to load: " + e; }});
+</script>"""
 
 
 def render_retrieval(q: str) -> str:
@@ -124,11 +150,39 @@ def render_data() -> str:
             title=None,
         )  # sits on the light or dark page
         chart = fig.to_html(full_html=False, include_plotlyjs=PLOTLY_JS)  # served below
-    return (f'<div class="grid">{stats}</div>' + section("Documents per Knesset", chart)
+    return (runs_html() + section("Scope", scope_html())
+            + f'<div class="grid">{stats}</div>' + section("Documents per Knesset", chart)
             + section("Coverage per Knesset", table(cov))
-            + section("Pipeline steps: last run", table(d["runs"]))
             + section("Source tables: last sync", table(d["sync"]))
             + section("Largest tables", table(d["tables"])))  # fmt: skip
+
+
+def scope_html() -> str:
+    sc = labs.scope()
+    return f'<div class="card" dir="rtl">{escape(sc["text"])}</div>'
+
+
+def runs_html() -> str:
+    """The nightly runs, each opening to its steps, then every step run of the last 30 days."""
+    h = labs.run_history()
+    daily, steps = h["daily"], h["steps"]
+    cards = []
+    for _, r in daily.iterrows():
+        end = r["finished_at"] if pd.notna(r["finished_at"]) else pd.Timestamp.now(tz="UTC")
+        inside = steps[(steps["started_at"] >= r["started_at"]) & (steps["started_at"] <= end)]
+        mark = "ok" if r["status"] == "ok" else "bad"
+        failed = int((inside["status"] != "ok").sum()) if len(inside) else 0
+        summary = (f'{r["started_at"]:%Y-%m-%d %H:%M} · <span class="{mark}">{escape(r["status"])}'
+                   f"</span> · {r['minutes'] if pd.notna(r['minutes']) else '—'} min · "
+                   f"{len(inside)} steps{f', {failed} not ok' if failed else ''}")  # fmt: skip
+        detail = table(inside.drop(columns=["run_id"]).iloc[::-1])  # in the order they ran
+        if pd.notna(r["error"]) and r["error"]:
+            detail = f"<pre>{escape(r['error'])}</pre>" + detail
+        cards.append(f'<details class="card"><summary>{summary}</summary>{detail}</details>')
+    nightly = "".join(cards) or '<p class="lead">No nightly runs yet.</p>'
+    return section("Nightly runs (knesset daily) — open one for its steps", nightly) + section(
+        "All step runs, last 30 days", table(steps.head(80))
+    )
 
 
 def render_semantic(cmd: str) -> str:
@@ -251,7 +305,8 @@ def render_prompts() -> str:
         parts = "".join(f'<details><summary>{escape(t)}</summary><pre dir="auto">'
                         f"{escape(x)}</pre></details>" for t, x in p["parts"])  # fmt: skip
         cards.append(
-            f'<div class="card"><h2 style="margin-top:0">{escape(p["title"])}</h2>'
+            f'<div class="card" id="{escape(p["name"])}"><h2 style="margin-top:0">'
+            f"{escape(p['title'])}</h2>"
             f'<p class="lead">{escape(model.get("model", ""))} · effort '
             f'{escape(model.get("effort", "") or "—")} · system prompt ≈ {p["tokens"]:,} tokens '
             f'({p["chars"]:,} characters)</p>'
@@ -284,7 +339,7 @@ def render_about() -> str:
                + '<p class="lead">מעבר עם העכבר על כלי מציג מה הוא עושה.</p>')  # fmt: skip
     about = MarkdownIt("commonmark").enable("table").render(labs.ABOUT.read_text(encoding="utf-8"))
     about = about.split("</h1>", 1)[-1]  # the page has its own title
-    return (section("הסוכנים והכלים שלהם", diagram)
+    return (section("היקף הנתונים", scope_html()) + section("הסוכנים והכלים שלהם", diagram)
             + section("הכלים — מי משתמש בכל כלי ומה הוא עושה", table(labs.tools_he()))
             + f'<div class="md">{about}</div>')  # fmt: skip
 
@@ -322,26 +377,41 @@ async def current_user(request: Request) -> Any:
 def register(app: FastAPI) -> None:
     """Add the pages to Chainlit's server, ahead of its catch-all page route."""
 
-    async def show(request: Request, key: str) -> Any:
+    async def body(request: Request, key: str) -> Any:
+        """A page's content, loaded by the page after its loading indicator shows."""
         user = await current_user(request)
         if not user:
-            return RedirectResponse("/login")
+            raise HTTPException(401)
         if key not in PAGES:
             raise HTTPException(404)
         user_id = f"ui-{user.metadata.get('user_id')}"
-        renders = {"retrieval": lambda: render_retrieval(request.query_params.get("q", "")),
-                   "data": render_data,
-                   "semantic": lambda: render_semantic(request.query_params.get("cmd", "")),
+        q = request.query_params.get
+        renders = {"retrieval": lambda: render_retrieval(q("q", "")), "data": render_data,
+                   "semantic": lambda: render_semantic(q("cmd", "")),
                    "hood": lambda: render_hood(user_id), "about": render_about,
-                   "ner": lambda: render_ner(request.query_params.get("text", ""),
-                                             request.query_params.get("random") == "1"),
-                   "traces": lambda: render_traces(request.query_params.get("trace", "")),
+                   "ner": lambda: render_ner(q("text", ""), q("random") == "1"),
+                   "traces": lambda: render_traces(q("trace", "")),
                    "prompts": render_prompts}  # fmt: skip
         try:
-            body = await asyncio.to_thread(renders[key])
+            html = await asyncio.to_thread(renders[key])
         except Exception as e:  # noqa: BLE001 — a demo page says what failed
-            body = f'<p class="bad">{escape(type(e).__name__)}: {escape(str(e)[:400])}</p>'
-        return HTMLResponse(layout(key, PAGES[key], LEADS[key], body, rtl=key == "about"))
+            html = f'<p class="bad">{escape(type(e).__name__)}: {escape(str(e)[:400])}</p>'
+        return HTMLResponse(html)
+
+    async def show(request: Request, key: str) -> Any:
+        """The page at once, with a loading indicator; its content follows (`body`)."""
+        if not await current_user(request):
+            return RedirectResponse("/login")
+        if key not in PAGES:
+            raise HTTPException(404)
+        src = f"/pages/{key}/body" + (f"?{request.url.query}" if request.url.query else "")
+        loader = LOADER.format(src=json.dumps(src))
+        return HTMLResponse(layout(key, PAGES[key], LEADS[key], loader, rtl=key == "about"))
+
+    async def scope_json(request: Request) -> Any:
+        if not await current_user(request):
+            raise HTTPException(401)
+        return JSONResponse({"text": (await asyncio.to_thread(labs.scope))["text"]})
 
     async def checker(request: Request) -> Any:
         user = await current_user(request)
@@ -364,9 +434,11 @@ def register(app: FastAPI) -> None:
                             headers={"Cache-Control": "public, max-age=86400"})  # fmt: skip
 
     app.add_api_route(PLOTLY_JS, plotly_js, methods=["GET"])
+    app.add_api_route("/pages/scope.json", scope_json, methods=["GET"])
+    app.add_api_route("/pages/{key}/body", body, methods=["GET"])
     app.add_api_route("/pages/{key}", show, methods=["GET"])
     app.add_api_route("/pages/hood/checker", checker, methods=["POST"])
-    for _ in range(3):  # all three ahead of Chainlit's catch-all
+    for _ in range(5):  # all five ahead of Chainlit's catch-all
         app.router.routes.insert(0, app.router.routes.pop())
 
 

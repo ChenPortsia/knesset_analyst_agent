@@ -45,3 +45,8 @@ details { margin: 6px 0; } summary { cursor: pointer; }
 .arrow { text-align: center; color: var(--muted); margin: 6px 0; }
 .ok { color: #059669; font-weight: 600; } .bad { color: #dc2626; font-weight: 600; }
 .md p, .md li { unicode-bidi: plaintext; }
+.loading { color: var(--muted); padding: 24px 0; display: flex; align-items: center; gap: 10px; }
+.spinner { width: 18px; height: 18px; border: 3px solid var(--line); border-top-color: var(--accent);
+           border-radius: 50%; animation: spin .8s linear infinite; display: inline-block; }
+@keyframes spin { to { transform: rotate(360deg); } }
+details.card > summary { cursor: pointer; }

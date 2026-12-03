@@ -111,17 +111,21 @@ def summary(done: dict, trace_url: str) -> str:
 
 class Flow:
     """The agent's flow for the live diagram (public/elements/AgentFlow.jsx): the graph's steps
-    and the plan's tasks, each waiting, running, done, failed or skipped, with a short detail."""
+    and the plan's tasks, each waiting, running, done, failed or skipped, with a short line, a
+    link to the step's system prompt, and expandable details — what it was asked, what it
+    found, the checker's issues, the drafts."""
 
     def __init__(self) -> None:
-        self.nodes = [self.node("plan", "plan · orchestrator", "running"),
-                      self.node("draft", "draft · writer"), self.node("verify", "check · verifier"),
+        self.nodes = [self.node("plan", "plan · orchestrator", "running", prompt="orchestrator"),
+                      self.node("draft", "draft · writer", prompt="draft"),
+                      self.node("verify", "check · verifier", prompt="verifier"),
                       self.node("finish", "answer")]  # fmt: skip
         self.started = time.monotonic()
 
     @staticmethod
     def node(id_: str, label: str, status: str = "waiting", **extra: Any) -> dict:
-        return {"id": id_, "label": label, "status": status, "detail": "", **extra}
+        return {"id": id_, "label": label, "status": status, "detail": "", "details": [],
+                **extra}  # fmt: skip
 
     def get(self, id_: str) -> dict | None:
         return next((n for n in self.nodes if n["id"] == id_), None)
@@ -129,6 +133,11 @@ class Flow:
     def set(self, id_: str, status: str, detail: str = "") -> None:
         if n := self.get(id_):
             n["status"], n["detail"] = status, detail or n["detail"]
+
+    def add(self, id_: str, title: str, text: str) -> None:
+        """An expandable section under a node."""
+        if (n := self.get(id_)) and text.strip():
+            n["details"].append({"title": title, "text": text.strip()})
 
     def insert_after(self, after: str, new: dict) -> None:
         if not self.get(new["id"]):
@@ -142,10 +151,15 @@ class Flow:
         if node == "plan":
             tasks = update.get("plan", [])
             self.set("plan", "done", f"{len(tasks)} task(s)" if tasks else "no tasks")
+            self.add("plan", "Tasks", "\n".join(f"{t['id']} → {t['agent']}: {t['instruction']}"
+                                                for t in tasks))  # fmt: skip
+            self.add("plan", "Assumptions", "\n".join(update.get("assumptions") or []))
             for t in tasks:
                 label = f"{t['id']} · {t['agent']} ({mode(t['agent'])})"
-                task = self.node(t["id"], label, detail=t["instruction"][:90], indent=True)
+                task = self.node(t["id"], label, detail=t["instruction"][:90], indent=True,
+                                 prompt=t["agent"])  # fmt: skip
                 self.insert_after("plan", task)
+                self.add(t["id"], "Asked", t["instruction"])
         elif node == "interrupt":
             question = update.get("question", "")[:90]
             self.insert_after("plan", self.node("clarify", "asks you back", "running",
@@ -155,8 +169,14 @@ class Flow:
         elif node == "event" and update.get("status") == "done":
             failed = bool(update.get("error"))
             found = f"{update['findings']} findings · ${update['cost_usd']:.3f}"
-            detail = update["error"][:80] if failed else found
-            self.set(update["task"], "failed" if failed else "done", detail)
+            self.set(update["task"], "failed" if failed else "done",
+                     update["error"][:80] if failed else found)  # fmt: skip
+            self.add(update["task"], "Found", "\n".join(f"• {c}" for c in update.get("claims", [])))
+            self.add(
+                update["task"], "Tools used", " → ".join(t for t in update.get("tools", []) if t)
+            )
+            if failed:
+                self.add(update["task"], "Error", update["error"])
             if not any(
                 n["status"] in ("waiting", "running") for n in self.nodes if n.get("indent")
             ):
@@ -164,15 +184,23 @@ class Flow:
         elif node == "draft":
             self.set("draft", "done")
             self.set("verify", "running")
+            self.add("draft", "Draft", (update.get("draft") or {}).get("answer", "")[:1200])
         elif node == "verify":
             v = update.get("verdict") or {}
             status = v.get("status") or "done"
             self.set("verify", "done" if status == "pass" else "failed",
                      f"{status}{' · ' + v['checked'] if v.get('checked') else ''}")  # fmt: skip
+            issues = "\n".join(f"• [{i['kind']}] {i['problem']}" for i in v.get("issues", []))
+            self.add("verify", "Why it failed" if status != "pass" else "Checked", issues
+                     or v.get("checked") or "every claim matched its source")  # fmt: skip
             if status != "pass":
-                self.insert_after("verify", self.node("revise", "revise · writer", "running"))
+                self.insert_after("verify", self.node("revise", "revise · writer", "running",
+                                                      prompt="draft"))  # fmt: skip
         elif node == "revise":
             self.set("revise", "done", "flagged claims fixed")
+            self.add(
+                "revise", "Revised answer", (update.get("draft") or {}).get("answer", "")[:1200]
+            )
         elif node == "finish":
             for n in self.nodes:
                 if n["status"] in ("waiting", "running") and n["id"] != "finish":
@@ -182,9 +210,44 @@ class Flow:
             return False
         return True
 
+    def status(self) -> str:
+        """One line for the chat while the agents work: what is running now."""
+        running = [n["label"].split(" (")[0] for n in self.nodes if n["status"] == "running"]
+        seconds = f"{time.monotonic() - self.started:.0f} s"
+        if self.get("finish")["status"] == "done":
+            return f"✓ done in {seconds}"
+        return f"⏳ {' · '.join(running) or 'working'}… ({seconds})"
+
     def props(self, footer: str = "") -> dict:
         return {"title": "Agent flow", "nodes": self.nodes,
                 "footer": footer or f"{time.monotonic() - self.started:.0f} s"}  # fmt: skip
+
+
+def findings_md(done: dict) -> str:
+    """What each agent found, for the collapsible "Findings" section under an answer."""
+    blocks = []
+    for r in done.get("results", []):
+        lines = [f"- {f['claim']} — *{f['confidence']}*, {len(f['evidence'])} source(s)"
+                 for f in r.get("findings", [])]  # fmt: skip
+        if r.get("error"):
+            lines.append(f"- ⚠ {r['error']}")
+        blocks.append(f"**{r['task_id']} · {r['agent']}**\n" + ("\n".join(lines) or "- (none)"))
+    return "\n\n".join(blocks)
+
+
+def check_md(done: dict) -> tuple[str, str] | None:
+    """(title, body) for the collapsible check section: why the check failed and what was done
+    about it, or what it confirmed. None when there was no check."""
+    v = done.get("verdict") or {}
+    if not v.get("status"):
+        return None
+    issues = "\n".join(f"- **{i['kind']}**: {i['problem']}" for i in v.get("issues", []))
+    if v["status"] == "pass":
+        return "Check: passed", v.get("checked") or "Every claim matched its cited source."
+    after = ("The writer then revised the answer: the flagged claims were removed or corrected "
+             "(see the ⚠ notes)." if done.get("revised")
+             else "The answer was not revised; it is marked as not fully verified.")  # fmt: skip
+    return f"Check: failed — {len(v.get('issues', []))} issue(s)", f"{issues}\n\n{after}"
 
 
 def short(value: Any, n: int = 400) -> str:

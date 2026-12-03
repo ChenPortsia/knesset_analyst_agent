@@ -145,7 +145,7 @@ Charts use plotly's own JS, served at `/pages/plotly.js` (no CDN).
 
 | Page | Shows |
 |---|---|
-| Ask (the chat) | the agents; a live diagram of the flow in the side panel (`AgentFlow.jsx`, fed by `render.Flow` from the graph's stream); "show internals" adds each sub-agent's task, tool calls, findings, the checker and the drafts |
+| Ask (the chat) | the agents, with a "working…" line, collapsible findings and check sections, the plan's assumptions under the answer and follow-up questions as buttons; a live diagram of the flow in the side panel (`AgentFlow.jsx`, fed by `render.Flow` from the graph's stream); "show internals" adds each sub-agent's task, tool calls, findings, the checker and the drafts |
 | Retrieval lab | a search stage by stage: keyword and vector rankings, RRF fusion, reranking, passages with neighbours, time per stage |
 | Data & loading | freshness, coverage per Knesset, last run per pipeline step, last sync per source table, largest tables |
 | Semantic layer + tools | metrics, glossary and routes; run a metric or tool and see its SQL and result |

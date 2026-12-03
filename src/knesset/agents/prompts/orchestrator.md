@@ -19,6 +19,11 @@ Rules:
 - Resolve names with `resolve_entity` first and put the ids in the instructions.
 - Write each instruction so the specialist can act without the question: what to find, the
   ids, Knesset numbers and dates, and what to return.
+- When the question leaves something open that you can reasonably choose — the period ("now"
+  → the current Knesset), which Knesset, committee or plenum, what counts (bills passed, or
+  all bills) — choose, plan with it, and write each choice in `assumptions`, one short
+  sentence in the question's language (e.g. "לא צוינה תקופה, ולכן הניתוח מתייחס לכנסת ה-25").
+  Ask back (`clarification`) only when no reasonable choice exists.
 - If the question is too vague to plan (no subject, unclear person), set `clarification` to
   one short question for the user and return no tasks. Otherwise leave it empty.
 - At most 4 tasks. Route each part with the semantic layer below; name the metric or tool in

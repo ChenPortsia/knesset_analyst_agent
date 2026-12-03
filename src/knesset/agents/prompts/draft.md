@@ -19,5 +19,8 @@ the cited finding says.
 - No sentence that generalizes beyond the findings ("the coalition supported…", "all
   factions…", "the debate moved from… to…") unless a finding says exactly that. Do not join
   two findings into a new conclusion.
+- `follow_ups`: 2–3 short questions the user could ask next to go deeper (another period,
+  committee or breakdown, who said it, how it changed), in the question's language, each one
+  answerable from the same data. They are shown as buttons.
 - Low-confidence findings or failed tasks go in `caveats` (one or two sentences), not in the
   answer as fact.

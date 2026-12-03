@@ -127,3 +127,49 @@ def test_the_agent_map_comes_from_the_code_and_every_tool_has_hebrew():
     assert set(AGENT_TOOLS) <= set(he["agents"])
     tools = labs.tools_he()
     assert set(tools["כלי"]) == names and "על המערכת" in labs.ABOUT.read_text(encoding="utf-8")
+
+
+def test_flow_details_say_what_each_step_was_asked_and_why_the_check_failed():
+    flow = render.Flow()
+    plan = [{"id": "t1", "agent": "analyst", "instruction": "count bills"}]
+    flow.apply("plan", {"plan": plan, "assumptions": ["No period given: Knesset 25."]})
+    assert flow.status().startswith("⏳") and flow.get("t1")["prompt"] == "analyst"
+    flow.apply("event", {"task": "t1", "status": "done", "findings": 1, "error": None,
+                         "cost_usd": 0.01, "claims": ["573 bills passed"],
+                         "tools": ["metric", "compute"]})  # fmt: skip
+    flow.apply("draft", {"draft": {"answer": "573 bills [1]."}})
+    flow.apply("verify", {"verdict": {"status": "fail", "issues": [
+        {"kind": "unsupported", "problem": "the 12% is not in any source"}]}})  # fmt: skip
+    flow.apply("finish", {})
+    titles = {n["id"]: [d["title"] for d in n["details"]] for n in flow.nodes}
+    assert titles["plan"] == ["Tasks", "Assumptions"] and titles["t1"] == ["Asked", "Found",
+                                                                          "Tools used"]  # fmt: skip
+    why = flow.get("verify")["details"][0]
+    assert why["title"] == "Why it failed" and "12% is not in any source" in why["text"]
+    assert flow.get("revise")["prompt"] == "draft" and flow.status().startswith("✓ done")
+
+
+def test_findings_and_check_sections():
+    done = {"results": [{"task_id": "t1", "agent": "analyst", "findings": [
+        {"claim": "573 bills", "confidence": "high", "evidence": [{}, {}]}]}],
+        "verdict": {"status": "fail", "issues": [{"kind": "unsupported", "problem": "x"}]},
+        "revised": True}  # fmt: skip
+    assert "**t1 · analyst**" in render.findings_md(done) and "2 source(s)" in render.findings_md(
+        done
+    )
+    title, body = render.check_md(done)
+    assert title == "Check: failed — 1 issue(s)" and "**unsupported**: x" in body
+    assert "revised the answer" in body
+    assert render.check_md({"verdict": {"status": "pass"}})[0] == "Check: passed"
+    assert render.check_md({}) is None
+
+
+def test_scope_and_run_history(marts):  # noqa: F811
+    from knesset import log
+
+    with log.run("daily"), log.run("sync"):
+        pass
+    sc = labs.scope()
+    assert sc["text"].startswith("היקף הנתונים:") and "25" in sc["texts"]
+    h = labs.run_history()
+    assert list(h["daily"]["status"]) == ["ok"] and "sync" in set(h["steps"]["step"])

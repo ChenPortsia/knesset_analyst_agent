@@ -44,6 +44,7 @@ class Script:
     ):
         self.broken = broken  # the researcher's final JSON is cut off
         self.cut = 0  # how many writer answers stop mid-sentence first
+        self.follow_ups: list[str] = []  # the writer's suggested next questions
         self.verdicts, self.cite, self.plan = list(verdicts), cite, plan or PLAN
         self.stubborn = stubborn  # the planner keeps calling tools until told to stop
         self.answer = answer or "There are 3 people [1]; the train is late [2]."
@@ -87,7 +88,8 @@ class Script:
             if self.cut and "stopped mid-sentence" not in human:
                 self.cut -= 1
                 return self.final({"answer": "There are 3 people [1] and the tr", "caveats": ""})
-            return self.final({"answer": self.answer, "caveats": ""})
+            return self.final({"answer": self.answer, "caveats": "",
+                               "follow_ups": self.follow_ups})  # fmt: skip
         if agent == "analyst":
             if not results:
                 return self.call("sql_query", sql=SQL)
@@ -311,6 +313,18 @@ def test_cited_sources_are_renumbered_from_1():
     answer, kept = graph.renumber("A [2]; B [4][2]; year [2025].", sources)
     assert answer == "A [1]; B [2][1]; year [2025]."  # not a source number: left alone
     assert [(s["n"], s["ref"]) for s in kept] == [(1, "q2"), (2, "q4")]
+
+
+def test_assumptions_are_shown_and_follow_ups_returned(data):  # noqa: F811
+    plan = PLAN | {"assumptions": ["No period given, so Knesset 25."]}
+    script = Script(plan=plan)
+    script.follow_ups = ["And in Knesset 24?", "Who spoke most?"]
+    _, result, _ = run_graph(script)
+    assert result["assumptions"] == ["No period given, so Knesset 25."]
+    assert result["answer"].endswith("**Assumptions:**\n- No period given, so Knesset 25.")
+    assert result["follow_ups"] == ["And in Knesset 24?", "Who spoke most?"]
+    writer = next(p for a, p in script.prompts if a == "writer")
+    assert "The plan assumed" in writer and "Knesset 25" in writer  # the writer knows
 
 
 def test_numbers_check_reads_sql_calc_and_passages():

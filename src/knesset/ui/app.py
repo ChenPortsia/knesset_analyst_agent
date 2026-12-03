@@ -36,11 +36,11 @@ DOC_TYPES = {"all": ALL, "committee protocols": "committee_session",
              "plenum protocols": "plenum_session", "bills": "bill"}  # fmt: skip
 _graph: dict[str, Any] = {}
 STARTERS = [  # (label, question) on the empty chat
-    ("Bills passed in Knesset 25", "כמה הצעות חוק עברו בכנסת ה-25?"),
-    ("Finance Committee topics", "תעשה לי פילוח, על איזה נושאים מדברים בוועדת הכספים?"),
-    ("Factions on the 2025 budget", "How did the factions vote on the 2025 state budget law?"),
-    ("Who chaired sessions", "In how many committee sessions in the 25th Knesset did someone "
-                             "other than the official chair run the session?"),
+    ("הצעות חוק שעברו בכנסת ה-25", "כמה הצעות חוק עברו בכנסת ה-25?"),
+    ("על מה מדברים בוועדת הכספים", "תעשה לי פילוח, על איזה נושאים מדברים בוועדת הכספים?"),
+    ("איך הצביעו הסיעות על התקציב", "איך הצביעו הסיעות על חוק התקציב לשנת 2025?"),
+    ("מי ניהל את ישיבות הוועדות", "בכמה ישיבות ועדה בכנסת ה-25 ניהל את הישיבה מי שאינו יו\"ר "
+                                 "הוועדה הרשמי, והאם הישיבות האלה היו שונות?"),
 ]  # fmt: skip
 
 
@@ -193,12 +193,15 @@ async def run(question: str, resume: str | None, user: cl.User) -> dict:
                                    filters=ui_filters, graph=graph(), resume=resume))  # fmt: skip
     flow = render.Flow()
     diagram = cl.CustomElement(name="AgentFlow", props=flow.props(), display="side")
-    await cl.Message("Live view of the agents: AgentFlow", elements=[diagram]).send()
+    working = cl.Message(f"{flow.status()} — AgentFlow", elements=[diagram])  # "⏳ …"
+    await working.send()
     plan, drafts = [], []
     async for node, update in stream:
         if flow.apply(node, update):
             diagram.props = flow.props()
             await diagram.update()
+            working.content = f"{flow.status()} — AgentFlow"
+            await working.update()
         if node == "plan":
             plan = update.get("plan", plan)
         elif node in ("draft", "revise") and update.get("draft"):
@@ -255,10 +258,27 @@ async def message(msg: cl.Message) -> None:
     if msg.content.strip() == "/admin":
         await admin(user)
         return
+    await answer(msg.content, user)
+
+
+@cl.action_callback("follow_up")
+async def follow_up(action: cl.Action) -> None:
+    """A suggested question, clicked: asked in the same conversation as if typed."""
+    question = action.payload.get("question", "")
+    await cl.Message(
+        question, type="user_message", author=cl.user_session.get("user").identifier
+    ).send()
+    await answer(question, cl.user_session.get("user"))
+
+
+async def answer(question: str, user: cl.User) -> None:
+    """Run the agents on a question (asking back when unclear) and show the answer: the text
+    with its sources, the findings and the check (collapsible), the internals when switched
+    on, the side panels, and the suggested next questions as buttons."""
     if why := await asyncio.to_thread(users.blocked, user.metadata["user_id"]):
         await cl.Message(why).send()
         return
-    question, resume = msg.content, None
+    resume = None
     try:
         while True:
             done = await run(question, resume, user)
@@ -273,16 +293,25 @@ async def message(msg: cl.Message) -> None:
         await cl.Message(f"Something went wrong: {type(e).__name__}. Please try again.").send()
         raise
     await asyncio.to_thread(users.record, user.metadata["user_id"], done["usage"])
+    if findings := render.findings_md(done):
+        async with cl.Step(name="Findings", type="tool", show_input=False) as step:
+            step.output = findings
+    if check := render.check_md(done):
+        async with cl.Step(name=check[0], type="tool", show_input=False) as step:
+            step.output = check[1]
+    if cl.user_session.get("internals"):
+        for title, asked, did in render.conversations(done, done["plan"], done["drafts"]):
+            async with cl.Step(name=title, type="tool", show_input=False) as step:
+                step.output = f"**Asked:** {asked}\n\n{did}" if asked else did
     cited = "\n".join(f"[{s['n']}] {s['type']}: {(s.get('url') or s['ref'])[:140]}"
                       for s in done["sources"])  # fmt: skip
     link = tracing.trace_link(done["trace_id"])
     text = f"{done['answer']}\n\n{cited}\n\n*{render.summary(done, link)}*"
     els = await asyncio.to_thread(elements, done)
-    if cl.user_session.get("internals"):
-        for title, asked, did in render.conversations(done, done["plan"], done["drafts"]):
-            async with cl.Step(name=title, type="tool", show_input=False) as step:
-                step.output = f"**Asked:** {asked}\n\n{did}" if asked else did
-    await cl.Message(text, elements=els, metadata={"trace_id": done["trace_id"]}).send()
+    actions = [cl.Action(name="follow_up", payload={"question": q}, label=q)
+               for q in done.get("follow_ups", [])[:3]]  # fmt: skip
+    await cl.Message(text, elements=els, actions=actions,
+                     metadata={"trace_id": done["trace_id"]}).send()  # fmt: skip
 
 
 @cl.on_feedback
