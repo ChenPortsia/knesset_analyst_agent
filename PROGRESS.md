@@ -509,7 +509,8 @@
 - New summarizer tool `committee_discussions(committee, date_from, date_to, knesset)`: a committee's agenda sections in the period grouped by title (sessions, dates, words, share), each with its most relevant passages (hybrid search on the title within those sessions, the item's linked chunks first). The passages are citable chunks, so the checker reads them.
 - Analytic questions go to a separate writer, `analysis_writer` in agents.yaml (Sonnet, medium), told to open with 2–3 insights, then each topic's substance, then the numbers (about 400 words). Factual questions keep the cheap Haiku writer.
 - Eval: three "essence" questions (`finance_essence`, `economy_essence`, `health_essence`), graded by markers of substance (amounts, ministries, positions, outcomes).
-- Expected cost of such a question: about $0.08–0.15 (was about $0.03); not yet measured live. Tests: 189.
+- Measured on the Mac: the Finance question $0.056, 96 s, passed without revision; the three essence questions 0.81 on average, $0.072 and 120 s per question, all three revised.
+- Fixed: each agent worked out "the last three months" itself (two windows in one answer, and Knesset 26 taken as "current" with no sessions). The planner now gets "Data as of" (the latest session and its Knesset, the latest protocol, today) and writes exact dates in every task. Tests: 190.
 
 **Open**
 - To do on the Mac: real questions in the UI, two users with separate histories, notebook 09 with Phoenix.

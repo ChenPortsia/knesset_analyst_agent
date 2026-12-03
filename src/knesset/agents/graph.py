@@ -39,7 +39,7 @@ from knesset.agents.llm import Budget, LimitReached
 from knesset.agents.models import BudgetCallback, ModelFactory, chat_model, effort
 from knesset.agents.specialist import last_call, middleware, prompt, run_agent
 from knesset.config import settings
-from knesset.tools.common import resolve_entity
+from knesset.tools.common import resolve_entity, rows
 from knesset.tools.lc import as_tool
 from knesset.tools.sql import sql_query
 from knesset.tracing import tracer
@@ -298,6 +298,23 @@ def start(state: State, runtime: Runtime[Context]) -> State:
             "redelegated": False, "revised": False, "limit": "", "answer": ""}  # fmt: skip
 
 
+def data_dates() -> str:
+    """Where the data ends, for relative periods ("the last quarter"): the latest committee
+    session and its Knesset, and the latest protocol read; empty when unknown."""
+    try:
+        (r,) = rows(
+            """select s.start_date::date as session, s.knesset_num as knesset,
+                      (select max(doc_date)::date from text.documents
+                       where status = 'done' and doc_date <= now()) as protocol
+               from marts.fct_committee_session s where s.start_date <= now()
+               order by s.start_date desc limit 1"""
+        )
+    except Exception:  # noqa: BLE001 — no data yet: plan without it
+        return ""
+    return (f"Data as of: the latest committee session {r['session']} (Knesset {r['knesset']}), "
+            f"the latest protocol {r['protocol']}; today {time.strftime('%Y-%m-%d')}.")  # fmt: skip
+
+
 def plan(state: State, runtime: Runtime[Context]) -> State:
     ctx = runtime.context
     ctx.budget.step("plan")
@@ -308,6 +325,8 @@ def plan(state: State, runtime: Runtime[Context]) -> State:
     if turns := state.get("conversation", [])[-3:]:
         earlier = "\n".join(f"Q: {t['question']}\nA: {t['answer'][:600]}" for t in turns)
         parts.append("Earlier in this conversation:\n" + tag("conversation", earlier))
+    if dates := data_dates():
+        parts.append(dates)
     question = f"Question: {state['question']}"
     if state.get("ui_filters"):
         question += f"\nFilters set by the user: {json.dumps(state['ui_filters'])}"

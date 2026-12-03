@@ -345,6 +345,16 @@ def test_an_analytic_question_gets_the_brief_and_the_analysis_writer(data):  # n
     assert "writer" in [a for a, _ in plain.prompts]
 
 
+def test_the_planner_is_told_where_the_data_ends(data, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(graph, "data_dates", lambda: "Data as of: the latest protocol 2026-10-25.")
+    script = Script()
+    run_graph(script)
+    planner = next(p for a, p in script.prompts if a == "planner")
+    assert "2026-10-25" in planner
+    monkeypatch.undo()
+    assert isinstance(graph.data_dates(), str)  # the real query, or "" without the tables
+
+
 def test_numbers_check_reads_sql_calc_and_passages():
     calc = {"type": "calc", "ref": "100 * 1 / 8 = 12.5"}
     chunk = {"type": "chunk", "ref": "7"}
