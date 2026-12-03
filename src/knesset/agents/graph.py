@@ -303,10 +303,13 @@ def start(state: State, runtime: Runtime[Context]) -> State:
 
 def data_dates() -> str:
     """Where the data ends, for relative periods ("the last quarter"): the latest committee
-    session and the latest committee protocol read, with their Knessets; empty when unknown."""
+    session and protocol read, their Knessets, and when the latest Knesset began; empty when
+    unknown."""
     try:
         (r,) = rows(
             """select s.start_date::date as session, s.knesset_num as knesset,
+                      (select min(start_date)::date from marts.fct_committee_session
+                       where knesset_num = s.knesset_num) as began,
                       d.doc_date::date as protocol, d.knesset_num as protocol_knesset
                from marts.fct_committee_session s,
                     lateral (select doc_date, knesset_num from text.documents
@@ -316,7 +319,8 @@ def data_dates() -> str:
         )
     except Exception:  # noqa: BLE001 — no data yet: plan without it
         return ""
-    return (f"Data as of: the latest committee session {r['session']} (Knesset {r['knesset']}); "
+    return (f"Data as of: Knesset {r['knesset']} began {r['began']} (its first committee "
+            f"session); the latest committee session {r['session']} (Knesset {r['knesset']}); "
             f"the latest committee protocol read {r['protocol']} (Knesset "
             f"{r['protocol_knesset']}); today {time.strftime('%Y-%m-%d')}.")  # fmt: skip
 

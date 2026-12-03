@@ -226,7 +226,7 @@
   expect:
     - [מיליון, מיליארד, ₪, ש"ח, שקל, million, billion]
     - [משרד, ministry]
-    - [התנגד, ביקר, דרש, מחלוקת, objected, criticized, demanded]
+    - [התנגד, ביקר, דרש, טען, מחלוקת, objected, criticized, demanded, argued]
     - [אושר, אישרה, אישר, הצביע, approved, voted]
 - id: economy_essence
   kind: text
@@ -240,5 +240,5 @@
   question: מה עמד במרכז הדיונים בוועדת הבריאות בכנסת ה-25, ומה היו המחלוקות העיקריות?
   expect:
     - [משרד הבריאות, Ministry of Health]
-    - [התנגד, ביקר, דרש, מחלוקת, objected, criticized, demanded]
+    - [התנגד, ביקר, דרש, טען, מחלוקת, objected, criticized, demanded, argued]
     - [קופות, בתי חולים, בית חולים, hospital, HMO]

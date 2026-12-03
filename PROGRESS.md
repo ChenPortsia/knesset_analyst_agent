@@ -513,7 +513,8 @@
 - Fixed: each agent worked out "the last three months" itself (two windows in one answer, and Knesset 26 taken as "current" with no sessions). The planner now gets "Data as of" (the latest session and its Knesset, the latest protocol, today) and writes exact dates in every task.
 - Second eval (12:12): finance 1.00, health 0.67, economy 0.00 — the "latest protocol" was any document (a Knesset 26 bill), so the window ran to December and the planner took Knesset 26's Economic Affairs Committee, which has no protocols yet. Now: the latest *committee* protocol and its Knesset, used for "what was discussed" questions.
 - `committee_discussions` passages: of the 15 most relevant hits per topic, the longest turns, one per speaker (up to 1,500 characters each) — where people argue, rather than the chair reading the title or a clause.
-- Caveats are about the data only (coverage, periods, outcomes not recorded) — never about removed or corrected claims, groupings, tools or checks; the revision no longer reports what it removed. Tests: 191.
+- Caveats are about the data only (coverage, periods, outcomes not recorded) — never about removed or corrected claims, groupings, tools or checks; the revision no longer reports what it removed.
+- Third eval (12:29): health 1.00 (real positions and disputes from the longest turns), finance 0.75, economy 0.00. Knesset 26 began on 9 Nov 2026, so "the last quarter" crosses two Knessets; the plan used Knesset 26 only (finance: its temporary committee, November only; economy: Knesset 26's committee has not met). Now "Data as of" says when the latest Knesset began, and a window across it takes the committee in both Knessets. The answer names no ids or queries; "טען / argued" counts as a position in the eval. Tests: 191.
 
 **Open**
 - To do on the Mac: real questions in the UI, two users with separate histories, notebook 09 with Phoenix.

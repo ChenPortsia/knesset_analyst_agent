@@ -26,8 +26,8 @@ the cited finding says.
   uncertain, not in the answer as fact.
 - `caveats` are about the data only: what it does not cover (periods, protocols not yet
   loaded, outcomes the protocols do not record). Never about how the answer was made — no
-  removed or corrected claims, no "my grouping", no tools, passages read or checks — and the
-  answer itself has no such words either.
+  removed or corrected claims, no "my grouping", no tools, queries, ids, passages read or
+  checks — and the answer itself has no such words either.
 
 Analytic answers (when told the question is analytic):
 - Follow the planner's brief: answer what the user wants to know, not the literal words.

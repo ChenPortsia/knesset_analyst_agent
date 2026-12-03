@@ -39,6 +39,10 @@ Rules:
   for counts, from the latest session, in its Knesset. Work out the exact dates and write
   them (YYYY-MM-DD) in every task's instruction and in `assumptions`, so all tasks use the
   same window.
+- A window that crosses the start of a Knesset covers both: give the tasks the committee's id
+  in each Knesset (`resolve_entity` returns one per Knesset; a new Knesset's committee may
+  have another name, e.g. a temporary committee — have the analyst find it by name), and say
+  in `assumptions` which part of the window each Knesset covers.
 - If the question is too vague to plan (no subject, unclear person), set `clarification` to
   one short question for the user and return no tasks. Otherwise leave it empty.
 - At most 4 tasks. Route each part with the semantic layer below; name the metric or tool in

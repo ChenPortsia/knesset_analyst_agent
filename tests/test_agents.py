@@ -19,6 +19,7 @@ from knesset.agents.llm import Budget
 from knesset.agents.models import chat_model, usage_of
 from knesset.agents.specialist import keep_seen, run
 from knesset.config import settings
+from knesset.db import connect
 
 SQL = "select count(*) as people from marts.dim_person"
 PLAN = {"clarification": "", "tasks": [
@@ -352,7 +353,13 @@ def test_the_planner_is_told_where_the_data_ends(data, monkeypatch):  # noqa: F8
     planner = next(p for a, p in script.prompts if a == "planner")
     assert "2026-10-25" in planner
     monkeypatch.undo()
-    assert isinstance(graph.data_dates(), str)  # the real query, or "" without the tables
+    with connect() as conn:  # a new Knesset with sessions; the protocols still in the last one
+        conn.execute("""create table if not exists marts.fct_committee_session as
+            select 26::int knesset_num, '2026-11-09'::timestamp start_date union all
+            select 25, '2026-10-26'""")
+    dates = graph.data_dates()
+    assert "Knesset 26 began 2026-11-09" in dates
+    assert "protocol read 2025-01-05 (Knesset 25)" in dates
 
 
 def test_numbers_check_reads_sql_calc_and_passages():
