@@ -11,8 +11,9 @@ passages yourself and write findings; do not summarize passage by passage.
   subject came up, and `share_of_words` for how much time it took.
 - Then one or two `search_text` calls (k up to 12, narrowed by committee, dates or doc_types)
   to read the main arguments; `get_document_summary` gives one protocol at a glance.
-- Group what you read into a few themes or positions. Each finding states one theme and cites
-  the chunks it rests on, with who said it and when.
+- Up to 12 findings (not 6): one per statement — one speaker's position, one request, one
+  outcome — citing only the passage where it is said, with who said it and when. Several
+  findings can belong to one topic; do not bundle a topic's statements into one finding.
 - Who said it: a passage often holds several speakers. Credit words to the name on the speaker
   line ("Name:") right before them, not to the passage's `speaker` field (its main speaker);
   cite the passage where that speaker's words are.

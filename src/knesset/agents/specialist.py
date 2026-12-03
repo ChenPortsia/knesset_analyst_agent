@@ -30,6 +30,8 @@ from knesset.tracing import tracer
 
 PROMPTS = Path(__file__).with_name("prompts")
 MAX_FINDINGS = 6  # per task, most important first: shorter drafts, fewer claims to check
+# the summarizer covers several topics: one finding per statement, so each cites its own passage
+MAX_FINDINGS_BY_AGENT = {"summarizer": 12}
 MAX_CALLS = 8  # model calls per specialist task (middleware)
 
 
@@ -190,7 +192,8 @@ def run(
         elif isinstance(answer, Verdict):
             result.verdict = answer.model_dump()
         else:
-            result.findings = keep_seen(answer.findings, seen_refs(artifacts))[:MAX_FINDINGS]
+            limit = MAX_FINDINGS_BY_AGENT.get(agent, MAX_FINDINGS)
+            result.findings = keep_seen(answer.findings, seen_refs(artifacts))[:limit]
             if answer.gaps:
                 result.findings.append(
                     Finding(claim=f"Gaps: {answer.gaps}", evidence=[], confidence="low")

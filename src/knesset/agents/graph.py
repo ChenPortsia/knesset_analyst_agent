@@ -490,8 +490,9 @@ def write(ctx: Context, step: str, shared: str, state: State, rest: str) -> Draf
     lang = language(question)
     rest += f"\n\nWrite the answer and the caveats in {lang}."
     result: Draft = structured(ctx, step, Draft, shared, rest, writer)
-    if cut_off(result.answer):
+    if cut_off(result.answer):  # once more, by the analysis writer for an analytic answer
         again = rest + "\n\nYour last answer stopped mid-sentence. Write it complete, shorter."
+        writer = "analysis_writer" if state.get("analysis") else writer
         result = structured(ctx, step, Draft, shared, again, writer)
     elif language(result.answer) != lang:
         again = rest + f"\n\nYour last answer was not in {lang}. Write it all in {lang}."
@@ -603,15 +604,20 @@ def finish(state: State, runtime: Runtime[Context]) -> State:
     else:  # a limit stopped the run before the draft: list the findings
         answer = "Partial findings:\n" + findings_text(state.get("results") or [], sources)
         notes = []
+    hebrew = language(state["question"]) == "Hebrew"
     if state.get("verdict", {}).get("status") == "fail" and not state.get("revised"):
-        issues = "; ".join(i["problem"] for i in state["verdict"]["issues"])
-        notes.append(f"Not fully verified: {issues}")
+        # the checker's issues are in the answer's Check section; here only the warning
+        notes.append(
+            "חלק מהטענות לא אומתו מול המקורות."
+            if hebrew
+            else "Not fully verified: some claims could not be checked against the sources."
+        )
     if state.get("limit"):
         notes.append(f"Stopped early: {state['limit']}.")
     if notes:
         answer += "\n\n" + "\n".join(f"⚠ {n}" for n in notes)
     if assumed := state.get("assumptions"):  # after the check: they are choices, not claims
-        title = "הנחות" if language(state["question"]) == "Hebrew" else "Assumptions"
+        title = "הנחות" if hebrew else "Assumptions"
         answer += f"\n\n**{title}:**\n" + "\n".join(f"- {readable(a)}" for a in assumed)
     answer, sources = renumber(answer, sources)
     turn = {"question": state["question"], "answer": answer}
