@@ -479,12 +479,14 @@ ANALYSIS = (
 def write(ctx: Context, step: str, shared: str, state: State, rest: str) -> Draft:
     """The writer's answer in the question's language (the findings are often Hebrew); once
     more if it stopped mid-sentence or came back in the other language. Analytic questions go
-    to the analysis writer, with the planner's brief."""
+    to the analysis writer, with the planner's brief; a revision (removing or correcting flagged
+    claims in a written answer) is an edit, done by the cheaper writer."""
     question, writer = state["question"], "writer"
     if state.get("brief"):
         rest += f"\n\nWhat the user wants (the planner's brief): {state['brief']}"
     if state.get("analysis"):
-        writer, rest = "analysis_writer", rest + ANALYSIS
+        rest += ANALYSIS
+        writer = "analysis_writer" if step == "draft" else "writer"
     lang = language(question)
     rest += f"\n\nWrite the answer and the caveats in {lang}."
     result: Draft = structured(ctx, step, Draft, shared, rest, writer)

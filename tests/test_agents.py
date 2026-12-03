@@ -341,6 +341,9 @@ def test_an_analytic_question_gets_the_brief_and_the_analysis_writer(data):  # n
     assert brief in writer and "analytic question" in writer
     researcher = next(p for a, p in script.prompts if a == "researcher")
     assert brief in researcher  # the specialists see what the user wants, too
+    revised = Script(verdicts=["unsupported"], plan=PLAN | {"brief": brief, "analysis": True})
+    run_graph(revised)  # the revision is an edit: the cheap writer
+    assert [a for a, _ in revised.prompts if a.endswith("writer")] == ["analysis_writer", "writer"]
     plain = Script()  # a factual question: the cheap writer, no brief
     run_graph(plain)
     assert "writer" in [a for a, _ in plain.prompts]

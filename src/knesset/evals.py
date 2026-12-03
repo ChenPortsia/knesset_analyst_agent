@@ -126,6 +126,7 @@ def run(
                 **grade(q, answer, result["sources"], expected.get(q["id"])),
                 "expected": expected.get(q["id"]) or q.get("expect"),
                 "verdict": (result["verdict"] or {}).get("status"),
+                "issues": (result["verdict"] or {}).get("issues", []),  # what the checker flagged
                 "cost_usd": round(u["cost_usd"], 4), "calls": u["calls"], "steps": u["steps"],
                 "seconds": u["seconds"], "trace_id": result["trace_id"], "answer": answer,
                 "sources": result["sources"], "models": names, "error": result.get("error"),
@@ -202,4 +203,10 @@ def markdown(results: list[dict]) -> str:
     parts = (
         table(summary(results)) + [""] + table(cost_shares(results)) + [""] + table(per_question)
     )
+    flagged = [r for r in results if r.get("issues")]
+    if flagged:  # why answers were revised: where the writer goes beyond its findings
+        parts += ["", "## Checker issues", ""]
+        for r in flagged:
+            parts.append(f"**{r['id']}** ({r['config']})")
+            parts += [f"- [{i['kind']}] {i['claim']} — {i['problem']}" for i in r["issues"]]
     return "\n".join(parts) + "\n"

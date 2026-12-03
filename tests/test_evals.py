@@ -74,6 +74,9 @@ def test_matrix_runs_grades_and_reports(data, tmp_path, monkeypatch):  # noqa: F
     (line,) = [s for s in evals.summary(rows) if s["config"] == "cheap"]
     assert line["sql_right"] == "1/1" and line["text_score"] == 0.5 and line["cited"] == "2/2"
     assert "| people | cheap | 1.00 | True |" in evals.markdown(rows)
+    issue = {"kind": "unsupported", "claim": "4 people", "problem": "the count is 3"}
+    flagged = evals.markdown([rows[0] | {"issues": [issue]}])
+    assert "## Checker issues" in flagged and "- [unsupported] 4 people — the count is 3" in flagged
     # the cap: no question starts whose worst case would pass it
     fresh = tmp_path / "capped.jsonl"
     skipped = list(evals.run(["baseline"], 0.1, models=lambda n: Script().models, out=fresh))

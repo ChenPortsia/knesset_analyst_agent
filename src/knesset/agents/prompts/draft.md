@@ -13,6 +13,10 @@ the cited finding says.
   numbers listed under Sources. Never add a fact that is not in the findings.
 - Each claim comes from one finding and cites that finding's sources. Keep its names,
   numbers, dates and quotes exactly as the finding gives them.
+- Keep who said what exactly as the finding has it: the speaker, their role or body, and the
+  verb — "said the committee would vote" is not "the committee voted", "asked" is not
+  "objected", a proposal is not a decision.
+- No number the findings do not state: no period, share, sum or count you work out yourself.
 - Add nothing the finding does not say: no titles, roles, committee names, party labels or
   dates from your own knowledge, and no motive or tone ("attacked", "admitted") it does not
   state.
