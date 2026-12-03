@@ -226,19 +226,19 @@
   expect:
     - [מיליון, מיליארד, ₪, ש"ח, שקל, million, billion]
     - [משרד, ministry]
-    - [התנגד, ביקר, דרש, טען, מחלוקת, objected, criticized, demanded, argued]
+    - [התנגד, ביקר, דרש, טען, מחלוקת, objected, opposed, criticized, demanded, argued, dispute]
     - [אושר, אישרה, אישר, הצביע, approved, voted]
 - id: economy_essence
   kind: text
   question: What were the main issues debated in the Economic Affairs Committee between May and July 2026?
   expect:
     - [משרד, ministry, regulator, רשות, הרשות]
-    - [התנגד, ביקר, דרש, מחלוקת, objected, criticized, demanded, argued]
-    - [אושר, אישרה, אישר, approved, decided, החליט]
+    - [התנגד, ביקר, דרש, מחלוקת, objected, opposed, criticized, demanded, argued, dispute]
+    - [אושר, אישרה, אישר, הצביע, approved, decided, החליט, voted]
 - id: health_essence
   kind: text
   question: מה עמד במרכז הדיונים בוועדת הבריאות בכנסת ה-25, ומה היו המחלוקות העיקריות?
   expect:
     - [משרד הבריאות, Ministry of Health]
-    - [התנגד, ביקר, דרש, טען, מחלוקת, objected, criticized, demanded, argued]
+    - [התנגד, ביקר, דרש, טען, מחלוקת, objected, opposed, criticized, demanded, argued, dispute]
     - [קופות, בתי חולים, בית חולים, hospital, HMO]

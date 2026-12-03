@@ -585,10 +585,18 @@ def renumber(answer: str, sources: list[dict]) -> tuple[str, list[dict]]:
     return answer, [s | {"n": new[s["n"]]} for s in kept]
 
 
+IDS = re.compile(r"\s*\((?:id|מזהה)\s+\d+[^)]*\)", re.IGNORECASE)
+
+
+def readable(text: str) -> str:
+    """Without database ids in parentheses ("ועדת הכספים (מזהה 4186)" → "ועדת הכספים")."""
+    return IDS.sub("", text)
+
+
 def finish(state: State, runtime: Runtime[Context]) -> State:
     sources = state.get("sources") or sources_of(state.get("results") or [])
     if state.get("draft"):
-        answer = state["draft"]["answer"]
+        answer = readable(state["draft"]["answer"])
         notes = [state["draft"]["caveats"]] if state["draft"]["caveats"] else []
     else:  # a limit stopped the run before the draft: list the findings
         answer = "Partial findings:\n" + findings_text(state.get("results") or [], sources)
@@ -602,7 +610,7 @@ def finish(state: State, runtime: Runtime[Context]) -> State:
         answer += "\n\n" + "\n".join(f"⚠ {n}" for n in notes)
     if assumed := state.get("assumptions"):  # after the check: they are choices, not claims
         title = "הנחות" if language(state["question"]) == "Hebrew" else "Assumptions"
-        answer += f"\n\n**{title}:**\n" + "\n".join(f"- {a}" for a in assumed)
+        answer += f"\n\n**{title}:**\n" + "\n".join(f"- {readable(a)}" for a in assumed)
     answer, sources = renumber(answer, sources)
     turn = {"question": state["question"], "answer": answer}
     return {"answer": answer, "sources": sources, "conversation": [turn]}

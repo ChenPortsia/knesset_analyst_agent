@@ -362,6 +362,12 @@ def test_the_planner_is_told_where_the_data_ends(data, monkeypatch):  # noqa: F8
     assert "protocol read 2025-01-05 (Knesset 25)" in dates
 
 
+def test_answers_carry_no_ids():
+    assert graph.readable("ועדת הכספים (מזהה 4186) דנה") == "ועדת הכספים דנה"
+    assert graph.readable("ועדת הכלכלה (id 4193 in the 25th Knesset).") == "ועדת הכלכלה."
+    assert graph.readable("487 sessions (2023)") == "487 sessions (2023)"
+
+
 def test_numbers_check_reads_sql_calc_and_passages():
     calc = {"type": "calc", "ref": "100 * 1 / 8 = 12.5"}
     chunk = {"type": "chunk", "ref": "7"}
