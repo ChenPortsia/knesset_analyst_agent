@@ -56,7 +56,23 @@ class Task(BaseModel):
     depends_on: list[str] = Field(description="Ids of tasks whose findings this one needs")
 
 
+Scope = Literal["knesset", "off_topic", "opinion", "harmful"]
+MAX_QUESTION_CHARS = 1000  # longer input is refused before any model call
+
+
 class Plan(BaseModel):
+    scope: Scope = Field(
+        default="knesset",
+        description="knesset: a question about the Knesset and its data (answer it); "
+        "off_topic: anything else; opinion: asks the system to take a political side or "
+        "advise how to vote; harmful: asks for harm, harassment or abuse",
+    )
+    decline: str = Field(
+        default="",
+        description="When scope is not knesset: a short, polite reply in the question's "
+        "language — why this is outside what the system does, and 2–3 example questions it "
+        "can answer; empty otherwise",
+    )
     brief: str = Field(
         default="",
         description="How an experienced parliamentary analyst reads the question: what the "
@@ -102,6 +118,7 @@ class State(TypedDict, total=False):
     ui_filters: dict[str, Any]
     conversation: Annotated[list[dict], add]  # earlier turns in this thread (checkpointed)
     plan: list[dict]
+    declined: str  # why the question was declined (a Scope other than knesset); empty if not
     brief: str  # the planner's reading of what the user wants (for specialists and the writer)
     analysis: bool  # an analytic question: the analysis writer, insights first
     assumptions: list[str]  # what the plan assumed where the question was open
@@ -296,9 +313,10 @@ def traced(name: str, step: Callable, guard: bool = True) -> Callable:
 
 def start(state: State, runtime: Runtime[Context]) -> State:
     """A new question: clear the previous question's working state (the conversation stays)."""
-    return {"plan": [], "brief": "", "analysis": False, "assumptions": [], "round": 0,
-            "clarification": "", "results": None, "draft": {}, "sources": [], "verdict": {},
-            "redelegated": False, "revised": False, "limit": "", "answer": ""}  # fmt: skip
+    return {"plan": [], "declined": "", "brief": "", "analysis": False, "assumptions": [],
+            "round": 0, "clarification": "", "results": None, "draft": {}, "sources": [],
+            "verdict": {}, "redelegated": False, "revised": False, "limit": "",
+            "answer": ""}  # fmt: skip
 
 
 def data_dates() -> str:
@@ -379,11 +397,14 @@ def plan(state: State, runtime: Runtime[Context]) -> State:
                      "assumptions": assumed}  # fmt: skip
     if rnd == 1:  # a re-plan only adds tasks: keep the first reading of the question
         update |= {"brief": result.brief, "analysis": result.analysis}
+        if result.scope != "knesset":  # declined: no tasks, the decline is the answer
+            reply = result.decline or "This system answers questions about the Knesset only."
+            update |= {"declined": result.scope, "plan": [], "answer": reply}
     return update | ({"redelegated": True} if state.get("verdict") else {})
 
 
 def after_plan(state: State) -> str:
-    if state.get("limit"):
+    if state.get("limit") or state.get("declined"):
         return "finish"
     if state.get("clarification") and not state.get("plan"):
         return "clarify"
@@ -597,6 +618,9 @@ def readable(text: str) -> str:
 
 
 def finish(state: State, runtime: Runtime[Context]) -> State:
+    if state.get("declined"):
+        turn = {"question": state["question"], "answer": state["answer"]}
+        return {"answer": state["answer"], "sources": [], "conversation": [turn]}
     sources = state.get("sources") or sources_of(state.get("results") or [])
     if state.get("draft"):
         answer = readable(state["draft"]["answer"])
@@ -693,6 +717,12 @@ def ask(
     """Run one question (or resume a paused one) and stream it: ("<node>", update),
     ("event", custom progress), ("tool", a subgraph's tool call), ("interrupt", question), then
     ("done", result). Pass a `graph` built with a checkpointer to keep the conversation."""
+    if resume is None:  # input limits, before any model call
+        question = question.strip()
+        if not question:
+            raise ValueError("empty question")
+        if len(question) > MAX_QUESTION_CHARS:
+            raise ValueError(f"the question is longer than {MAX_QUESTION_CHARS} characters")
     graph = graph or build(*_memory())
     thread_id = thread_id or uuid.uuid4().hex
     ctx = Context(budget=Budget.from_settings(), models=models or chat_model)
@@ -741,6 +771,7 @@ def ask(
         span.set_attribute("answer", final.get("answer", "")[:2000])
         span.set_attribute("output.value", final.get("answer", ""))
         span.set_attribute("verdict", (final.get("verdict") or {}).get("status", ""))
+        span.set_attribute("declined", final.get("declined", ""))
         span.set_attribute("cost_usd", ctx.budget.usage.cost_usd)
         span.set_attribute("steps", ctx.budget.steps)
         span.set_attribute("cost_by_step", json.dumps(ctx.budget.by_step))  # usage by agent
@@ -755,6 +786,7 @@ def ask(
         "revised": bool(final.get("revised")),
         "assumptions": final.get("assumptions") or [],
         "brief": final.get("brief", ""),
+        "declined": final.get("declined", ""),
         "follow_ups": (final.get("draft") or {}).get("follow_ups") or [],
         "cost_by_step": {k: round(v, 5) for k, v in ctx.budget.by_step.items()},
         "usage": ctx.budget.usage.model_dump() | {"steps": ctx.budget.steps,

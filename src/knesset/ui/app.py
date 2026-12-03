@@ -26,7 +26,7 @@ from chainlit.utils import utc_now
 from fastapi import Depends, HTTPException, Response
 
 from knesset import tracing
-from knesset.agents.graph import ask, build, persistence
+from knesset.agents.graph import MAX_QUESTION_CHARS, ask, build, persistence
 from knesset.config import settings
 from knesset.db import connect
 from knesset.ui import files, pages, render, users
@@ -271,6 +271,18 @@ async def follow_up(action: cl.Action) -> None:
     await answer(question, cl.user_session.get("user"))
 
 
+RUNNING: set[str] = set()  # users with a question in progress (one at a time each)
+
+
+def too_long_or_empty(question: str) -> str:
+    """Why a question is refused before any model call, or ""."""
+    if not question.strip():
+        return "Please write a question."
+    if len(question.strip()) > MAX_QUESTION_CHARS:
+        return f"Please keep the question under {MAX_QUESTION_CHARS} characters."
+    return ""
+
+
 async def answer(question: str, user: cl.User) -> None:
     """Run the agents on a question (asking back when unclear) and show the answer: the text
     with its sources, the findings and the check (collapsible), the internals when switched
@@ -278,6 +290,13 @@ async def answer(question: str, user: cl.User) -> None:
     if why := await asyncio.to_thread(users.blocked, user.metadata["user_id"]):
         await cl.Message(why).send()
         return
+    if why := too_long_or_empty(question):
+        await cl.Message(why).send()
+        return
+    if user.identifier in RUNNING:  # one question at a time per user
+        await cl.Message("Your previous question is still running; ask when it is done.").send()
+        return
+    RUNNING.add(user.identifier)
     resume = None
     try:
         while True:
@@ -292,6 +311,8 @@ async def answer(question: str, user: cl.User) -> None:
     except Exception as e:  # noqa: BLE001 — the user sees a short message; the trace has it
         await cl.Message(f"Something went wrong: {type(e).__name__}. Please try again.").send()
         raise
+    finally:
+        RUNNING.discard(user.identifier)
     await asyncio.to_thread(users.record, user.metadata["user_id"], done["usage"])
     if findings := render.findings_md(done):
         async with cl.Step(name="Findings", type="tool", show_input=False) as step:

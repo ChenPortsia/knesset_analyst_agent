@@ -227,3 +227,13 @@ def test_element_files_are_kept_and_served_only_to_the_owner(db, monkeypatch):
             asyncio.run(app.serve_file(bad_key, user))
     asyncio.run(store.delete_file(key))
     assert files.read(key) is None
+
+
+def test_a_declined_question_shows_why():
+    flow = render.Flow()
+    assert flow.apply("plan", {"declined": "off_topic", "plan": []})
+    assert flow.get("plan")["detail"] == "declined: outside the Knesset and its data"
+    assert flow.get("draft")["status"] == flow.get("verify")["status"] == "skipped"
+    assert render.step_lines("plan", {"declined": "opinion"}) == (
+        "declined: asks for a political opinion or voting advice"
+    )

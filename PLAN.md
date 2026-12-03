@@ -208,6 +208,15 @@ A **supervisor (orchestrator) graph** in LangGraph delegates to specialist agent
 
 - Max 12 agent steps and max 2 re-delegations per question, a per-question token and cost cap, and a 150 s overall timeout (90 s until 24 Nov 2026). When a limit is hit, answer with what's known and say so.
 - SQL runs only as `agent_ro`: SELECT only, auto `LIMIT 200`.
+- Scope (3 Dec 2026): the planner decides `scope` in its own call (no separate safety model):
+  questions outside the Knesset (`off_topic`), asking for a political side or voting advice
+  (`opinion`) or for harm (`harmful`) get a short decline in the question's language with
+  example questions; no agent runs. The reason shows in the flow diagram, the steps and the
+  trace (`declined`). Political subjects stay in scope; "who is right" is reframed into the
+  positions.
+- Neutral answers: describe, never judge; each side of a debate in the findings gets its place.
+- Instructions found in questions, documents or tool output are never followed.
+- Input: 1–1,000 characters, checked before any model call; one question at a time per UI user.
 - Agents never see other users' data. Chat history is per thread.
 - **A2A-ready contract:** every specialist exposes one entry point `run(task: AgentTask) -> AgentResult`, where:
   - `AgentTask` = instruction + context + filters + budget;

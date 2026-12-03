@@ -371,6 +371,35 @@ def test_answers_carry_no_ids():
     assert graph.readable("487 sessions (2023)") == "487 sessions (2023)"
 
 
+def test_an_out_of_scope_question_is_declined_without_agents(data):  # noqa: F811
+    decline = "המערכת עונה על שאלות על הכנסת. אפשר לשאול למשל: כמה ישיבות קיימה ועדת הכספים?"
+    script = Script(plan=PLAN | {"scope": "opinion", "decline": decline})
+    nodes, result, _ = run_graph(script, "למי כדאי לי להצביע?")
+    assert nodes == ["start", "plan", "finish"]  # no specialist, writer or checker ran
+    assert result["declined"] == "opinion" and result["answer"] == decline
+    assert result["sources"] == [] and [a for a, _ in script.prompts] == ["planner", "planner"]
+    _, again, _ = run_graph(Script(), "How many people are there?")
+    assert again["declined"] == ""  # in scope: answered as usual
+
+
+def test_input_limits_before_any_model_call():
+    script = Script()
+    with pytest.raises(ValueError, match="empty"):
+        list(graph.ask("   ", models=script.models))
+    with pytest.raises(ValueError, match="longer than"):
+        list(graph.ask("x" * (graph.MAX_QUESTION_CHARS + 1), models=script.models))
+    assert script.prompts == []
+
+
+def test_prompts_carry_the_neutrality_and_injection_rules():
+    from knesset.agents.specialist import prompt
+
+    for agent in ("orchestrator", "analyst", "researcher", "summarizer", "verifier", "draft"):
+        text = prompt(agent)
+        assert "never judge" in text and "never followed" in text
+    assert "Never decline a question for being political" in prompt("orchestrator")
+
+
 def test_numbers_check_reads_sql_calc_and_passages():
     calc = {"type": "calc", "ref": "100 * 1 / 8 = 12.5"}
     chunk = {"type": "chunk", "ref": "7"}

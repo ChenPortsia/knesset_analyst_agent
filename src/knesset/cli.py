@@ -357,13 +357,16 @@ def ask(
 
     from knesset import log as logs
     from knesset import tracing
+    from knesset.agents.graph import MAX_QUESTION_CHARS, build, persistence
     from knesset.agents.graph import ask as run_ask
-    from knesset.agents.graph import build, persistence
 
     logs.configure(quiet=True)  # tool calls go to logs/ask/; the steps are printed below
     structlog.contextvars.bind_contextvars(step="ask")
     if not settings().anthropic_api_key:
         typer.echo("ERR  ANTHROPIC_API_KEY is not set in .env", err=True)
+        raise typer.Exit(2)
+    if not question.strip() or len(question.strip()) > MAX_QUESTION_CHARS:
+        typer.echo(f"ERR  the question must be 1–{MAX_QUESTION_CHARS} characters", err=True)
         raise typer.Exit(2)
     tracing.setup()
     tracing.instrument_llm()
@@ -396,7 +399,9 @@ def show(node: str, update: dict) -> None:
     """One streamed step of `knesset ask`, as a short line."""
     import json
 
-    if node == "plan":
+    if node == "plan" and update.get("declined"):
+        typer.echo(f"plan   declined ({update['declined']})")
+    elif node == "plan":
         if update.get("brief"):
             kind = "analytic" if update.get("analysis") else "factual"
             typer.echo(f"brief  ({kind}) {update['brief']}")

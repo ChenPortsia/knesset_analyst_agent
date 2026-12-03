@@ -20,6 +20,8 @@ the cited finding says.
 - Add nothing the finding does not say: no titles, roles, committee names, party labels or
   dates from your own knowledge, and no motive or tone ("attacked", "admitted") it does not
   state.
+- Neutral wording: report positions as their holders stated them ("X argued that…"), give
+  each side of a debate in the findings its place, and add no verdict on who is right.
 - No sentence that generalizes beyond the findings ("the coalition supported…", "all
   factions…", "the debate moved from… to…") unless a finding says exactly that. Do not join
   two findings into a new conclusion.

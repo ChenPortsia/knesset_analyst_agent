@@ -87,8 +87,17 @@ def charts(results: list[dict]) -> list[dict]:
             and a["output"].get("chart")]  # fmt: skip
 
 
+DECLINED = {  # why a question was declined (the planner's scope), for the diagram and the steps
+    "off_topic": "outside the Knesset and its data",
+    "opinion": "asks for a political opinion or voting advice",
+    "harmful": "asks for harm or abuse",
+}
+
+
 def step_lines(node: str, update: dict) -> str | None:
     """One streamed graph step as a line for the steps panel, or None."""
+    if node == "plan" and update.get("declined"):
+        return f"declined: {DECLINED.get(update['declined'], update['declined'])}"
     if node == "plan":
         lines = [f"brief: {update['brief']}"] if update.get("brief") else []
         for t in update.get("plan", []):
@@ -150,6 +159,12 @@ class Flow:
 
     def apply(self, node: str, update: dict) -> bool:
         """Take one streamed update; True when the diagram changed."""
+        if node == "plan" and update.get("declined"):
+            why = DECLINED.get(update["declined"], update["declined"])
+            self.set("plan", "done", f"declined: {why}")
+            for n in ("draft", "verify"):
+                self.set(n, "skipped")
+            return True
         if node == "plan":
             tasks = update.get("plan", [])
             self.set("plan", "done", f"{len(tasks)} task(s)" if tasks else "no tasks")
