@@ -90,8 +90,10 @@ def charts(results: list[dict]) -> list[dict]:
 def step_lines(node: str, update: dict) -> str | None:
     """One streamed graph step as a line for the steps panel, or None."""
     if node == "plan":
-        return "\n".join(f"{t['id']} → {t['agent']} ({mode(t['agent'])}): {t['instruction']}"
-                         for t in update.get("plan", [])) or None  # fmt: skip
+        lines = [f"brief: {update['brief']}"] if update.get("brief") else []
+        for t in update.get("plan", []):
+            lines.append(f"{t['id']} → {t['agent']} ({mode(t['agent'])}): {t['instruction']}")
+        return "\n".join(lines) or None
     if node == "verify":
         v = update.get("verdict") or {}
         issues = "".join(f"\n- [{i['kind']}] {i['problem']}" for i in v.get("issues", []))
@@ -151,6 +153,9 @@ class Flow:
         if node == "plan":
             tasks = update.get("plan", [])
             self.set("plan", "done", f"{len(tasks)} task(s)" if tasks else "no tasks")
+            if update.get("brief"):
+                kind = "analytic → analysis writer" if update.get("analysis") else "factual"
+                self.add("plan", f"What the user wants ({kind})", update["brief"])
             self.add("plan", "Tasks", "\n".join(f"{t['id']} → {t['agent']}: {t['instruction']}"
                                                 for t in tasks))  # fmt: skip
             self.add("plan", "Assumptions", "\n".join(update.get("assumptions") or []))

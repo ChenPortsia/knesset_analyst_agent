@@ -8,7 +8,7 @@ from knesset.db import connect
 from knesset.tools.common import resolve_entity, truncate
 from knesset.tools.research import facets, get_chunks, get_document, search_text, share_of_words
 from knesset.tools.sql import check_select, describe_schema, make_chart, sql_query
-from knesset.tools.summary import get_document_summary
+from knesset.tools.summary import committee_discussions, get_document_summary
 from knesset.tools.verify import rerun_sql, verdict
 
 MARTS = """
@@ -127,6 +127,17 @@ def test_document_summary(data):
     assert s["top_speakers"][0]["speaker"] == "דוד ביטן"
     assert s["organizations"] == [{"organization": "משרד האוצר", "people": 1}]
     assert s["top_entities"] == [{"type": "place", "name": "ירושלים", "mentions": 1}]
+
+
+def test_committee_discussions(data):
+    d = json_ok(committee_discussions([7], date_from="2025-01-01", date_to="2025-01-31"))
+    assert [(t["title"], t["sessions"], t["pct"]) for t in d["topics"]] == [
+        ("תקציב המדינה", 1, 75.0),
+        ("הרכבת", 1, 25.0),
+    ]
+    assert {r["topic"] for r in d["results"]} == {"תקציב המדינה", "הרכבת"}
+    assert d["evidence"][0]["type"] == "sql" and d["evidence"][1]["type"] == "chunk"
+    assert committee_discussions([7], date_from="2026-01-01")["topics"] == []
 
 
 def test_sql_tools(data):

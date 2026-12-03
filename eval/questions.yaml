@@ -218,3 +218,27 @@
     - [official, הרשמי]
     - [minute, " min", דקות, דק']
     - [median, חציון, average, ממוצע, mean]
+# Essence: "what did they discuss" must name the substance, not only agenda titles and shares.
+# The groups are markers of substance: amounts, who (ministries, MKs), positions and outcomes.
+- id: finance_essence
+  kind: text
+  question: על איזה נושאים דיברו בוועדת הכספים במהלך הרבעון האחרון?
+  expect:
+    - [מיליון, מיליארד, ₪, ש"ח, שקל, million, billion]
+    - [משרד, ministry]
+    - [התנגד, ביקר, דרש, מחלוקת, objected, criticized, demanded]
+    - [אושר, אישרה, אישר, הצביע, approved, voted]
+- id: economy_essence
+  kind: text
+  question: What were the main issues debated in the Economic Affairs Committee in the last three months?
+  expect:
+    - [משרד, ministry, regulator, רשות, הרשות]
+    - [התנגד, ביקר, דרש, מחלוקת, objected, criticized, demanded, argued]
+    - [אושר, אישרה, אישר, approved, decided, החליט]
+- id: health_essence
+  kind: text
+  question: מה עמד במרכז הדיונים בוועדת הבריאות בכנסת ה-25, ומה היו המחלוקות העיקריות?
+  expect:
+    - [משרד הבריאות, Ministry of Health]
+    - [התנגד, ביקר, דרש, מחלוקת, objected, criticized, demanded]
+    - [קופות, בתי חולים, בית חולים, hospital, HMO]

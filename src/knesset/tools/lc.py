@@ -18,7 +18,7 @@ from knesset.tools.metrics import (
 )
 from knesset.tools.research import facets, get_document, search_text, share_of_words
 from knesset.tools.sql import describe_schema, make_chart, sql_query
-from knesset.tools.summary import get_document_summary
+from knesset.tools.summary import committee_discussions, get_document_summary
 from knesset.tools.verify import get_chunks, rerun_sql
 
 # The orchestrator's plan / delegate / ask_user / finish are steps of the graph (agents/graph.py).
@@ -45,7 +45,14 @@ AGENT_TOOLS: dict[str, list[Callable[..., dict]]] = {
         compute,
         resolve_entity,
     ],  # fmt: skip
-    "summarizer": [search_text, facets, share_of_words, get_document_summary, get_document],
+    "summarizer": [
+        committee_discussions,
+        search_text,
+        facets,
+        share_of_words,
+        get_document_summary,
+        get_document,
+    ],
     "verifier": [get_chunks, rerun_sql],  # its verdict is its structured answer
 }
 

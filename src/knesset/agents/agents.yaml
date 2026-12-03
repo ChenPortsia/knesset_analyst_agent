@@ -3,6 +3,7 @@
 # eval/configs.yaml can override a model per run. Effort: low | medium | high | xhigh | max.
 orchestrator: {model: claude-sonnet-5-5, effort: medium}  # plan (judgment: routing, sources)
 writer: {model: claude-haiku-5-5, effort: low}  # draft and revise (eval 26 Nov 2026: 0.97 vs 0.86, $0.014 vs $0.037)
+analysis_writer: {model: claude-sonnet-5-5, effort: medium}  # the writer for analytic questions (the plan's `analysis`)
 analyst: {model: claude-haiku-5-5, effort: medium}
 researcher: {model: claude-haiku-5-5, effort: medium}
 summarizer: {model: claude-haiku-5-5, effort: medium}

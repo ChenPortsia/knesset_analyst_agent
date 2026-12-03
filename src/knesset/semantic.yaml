@@ -26,8 +26,8 @@ glossary:
     means: spoken words, not minutes (protocols have no timestamps). Metric `words_spoken` / `share_of_words`.
   - terms: [ארגונים שהופיעו, מוזמנים, נוכחים, attended, organizations that appeared]
     means: the protocols' attendance lists (`text.participants`), not names mentioned in speech.
-  - terms: [פילוח, על מה מדברים, נושאים בוועדה, agenda, breakdown]
-    means: "a committee's agenda, aggregated (items by type and subject, with shares); not a text search. `agenda_breakdown`."
+  - terms: [פילוח, על מה דיברו, נושאים בוועדה, agenda, what did they discuss]
+    means: "agenda counts are the frame (`agenda_breakdown`); the substance is in the protocols (`committee_discussions`)."
   - terms: [כמה ועדות עסקו, אילו ועדות דנו, which committees dealt with]
     means: "committees with the subject on their agenda (`agenda_items` by committee, `item_like`); mentions in speech are wider."
   - terms: [ניהל את הישיבה, ממלא מקום, מחליף, chaired, substitute]
@@ -265,8 +265,8 @@ routes:
     use: analyst → `metric` (sql_query only when no metric fits)
   - ask: how a bill was voted (totals, by faction); which vote was the final one
     use: analyst → `bill_votes`
-  - ask: a breakdown of what a committee deals with (פילוח נושאים)
-    use: analyst → `agenda_breakdown`, themes with computed shares
+  - ask: what a committee discussed (פילוח)
+    use: summarizer → `committee_discussions`; analyst → `agenda_breakdown` (shares)
   - ask: which / how many committees dealt with a subject
     use: analyst → `agenda_items` by committee, `item_like`; researcher → `facets` by committee
   - ask: who chaired sessions (official chair or substitute), and did those sessions differ

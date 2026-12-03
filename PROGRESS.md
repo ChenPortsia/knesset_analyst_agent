@@ -503,6 +503,14 @@
 - Pages: every page opens at once with a spinner and loads its content from `/pages/<name>/body` (scripts run in order, so charts still draw); Data opens with the nightly runs, each expandable to its steps, then every step run of 30 days, the scope, coverage, syncs and tables; על המערכת has the same layout as the others with its content right to left; shorter header labels.
 - Checked live with the fake models (the answer with assumptions, follow-up buttons, failed check and its reasons, the diagram's details, the scope line, the loader, the chart, the Data runs, על המערכת). Tests: 187.
 
+**Answers with substance (3 Dec 2026, the user)**
+- The problem: "על איזה נושאים דיברו בוועדת הכספים ברבעון האחרון?" got accurate agenda counts and nothing about what was discussed. The semantic layer and the planner's example sent "topics" questions to `agenda_breakdown` only ("not a text search"), so no protocol was read; the low-effort writer listed numbers.
+- Planner brief: the plan now starts with `brief` — what the user really wants to know, the sub-questions, the answer's shape, as a parliamentary analyst would read it — and `analysis` (substance vs facts). The brief goes to every specialist task and to the writer; the diagram, the steps panel and `knesset ask` show it.
+- New summarizer tool `committee_discussions(committee, date_from, date_to, knesset)`: a committee's agenda sections in the period grouped by title (sessions, dates, words, share), each with its most relevant passages (hybrid search on the title within those sessions, the item's linked chunks first). The passages are citable chunks, so the checker reads them.
+- Analytic questions go to a separate writer, `analysis_writer` in agents.yaml (Sonnet, medium), told to open with 2–3 insights, then each topic's substance, then the numbers (about 400 words). Factual questions keep the cheap Haiku writer.
+- Eval: three "essence" questions (`finance_essence`, `economy_essence`, `health_essence`), graded by markers of substance (amounts, ministries, positions, outcomes).
+- Expected cost of such a question: about $0.08–0.15 (was about $0.03); not yet measured live. Tests: 189.
+
 **Open**
 - To do on the Mac: real questions in the UI, two users with separate histories, notebook 09 with Phoenix.
 - Fixed (30 Nov 2026): element contents (source panels, tables, CSV, charts) are stored in `app.files` through a Chainlit storage client (`ui/files.py`, migration `009_files_app.sql`), so a reopened conversation shows them again; `/files/<key>` serves a file only to the owner of its thread (404 otherwise). Checked live: a reopened thread shows the chunk panel, table and CSV. The files are in the backups with the rest of the database.

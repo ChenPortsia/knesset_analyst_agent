@@ -57,6 +57,17 @@ class Task(BaseModel):
 
 
 class Plan(BaseModel):
+    brief: str = Field(
+        default="",
+        description="How an experienced parliamentary analyst reads the question: what the "
+        "user really wants to know, the sub-questions, what to look at, and the shape of a good "
+        "answer (2–5 sentences, in English)",
+    )
+    analysis: bool = Field(
+        default=False,
+        description="True when the answer must explain substance (what was discussed, why, "
+        "positions, how it developed); false for facts and counts",
+    )
     clarification: str = Field(description="A question for the user if the request is unclear")
     tasks: list[Task]
     assumptions: list[str] = Field(
@@ -88,6 +99,8 @@ class State(TypedDict, total=False):
     ui_filters: dict[str, Any]
     conversation: Annotated[list[dict], add]  # earlier turns in this thread (checkpointed)
     plan: list[dict]
+    brief: str  # the planner's reading of what the user wants (for specialists and the writer)
+    analysis: bool  # an analytic question: the analysis writer, insights first
     assumptions: list[str]  # what the plan assumed where the question was open
     round: int
     clarification: str
@@ -280,10 +293,9 @@ def traced(name: str, step: Callable, guard: bool = True) -> Callable:
 
 def start(state: State, runtime: Runtime[Context]) -> State:
     """A new question: clear the previous question's working state (the conversation stays)."""
-    return {"plan": [], "assumptions": [], "round": 0, "clarification": "", "results": None,
-            "draft": {},
-            "sources": [], "verdict": {}, "redelegated": False, "revised": False, "limit": "",
-            "answer": ""}  # fmt: skip
+    return {"plan": [], "brief": "", "analysis": False, "assumptions": [], "round": 0,
+            "clarification": "", "results": None, "draft": {}, "sources": [], "verdict": {},
+            "redelegated": False, "revised": False, "limit": "", "answer": ""}  # fmt: skip
 
 
 def plan(state: State, runtime: Runtime[Context]) -> State:
@@ -336,6 +348,8 @@ def plan(state: State, runtime: Runtime[Context]) -> State:
     )
     update: State = {"plan": tasks, "clarification": result.clarification, "round": rnd,
                      "assumptions": assumed}  # fmt: skip
+    if rnd == 1:  # a re-plan only adds tasks: keep the first reading of the question
+        update |= {"brief": result.brief, "analysis": result.analysis}
     return update | ({"redelegated": True} if state.get("verdict") else {})
 
 
@@ -367,6 +381,8 @@ def fan_out(state: State) -> list[Send] | str:
     for t in ready or pending:  # a dependency cycle: run the rest without their context
         deps = [done[d] for d in t["depends_on"] if d in done]
         context = findings_text(deps, sources_of(deps)) if deps else ""
+        if state.get("brief"):
+            context = f"What the user wants (the planner's brief): {state['brief']}\n\n{context}"
         sends.append(Send("specialist", {"task": t, "context": context,
                                          "filters": state.get("ui_filters", {})}))  # fmt: skip
     return sends
@@ -392,13 +408,15 @@ def specialist(payload: TaskState, runtime: Runtime[Context]) -> State:
     return {"results": [result.model_dump()]}
 
 
-def structured(ctx: Context, step: str, schema: type[BaseModel], shared: str, rest: str) -> Any:
+def structured(
+    ctx: Context, step: str, schema: type[BaseModel], shared: str, rest: str, writer: str = "writer"
+) -> Any:
     """One orchestrator call for a JSON answer. `shared` (the findings and sources) starts both
     the draft and its revision, so it is cached on the draft call and read cheaply by the
     revision; `rest` is the question and the instruction."""
     from langchain_anthropic import ChatAnthropic
 
-    chat = ctx.models("writer", effort("writer"))
+    chat = ctx.models(writer, effort(writer))
     first: dict[str, Any] = {"type": "text", "text": shared}
     if isinstance(chat, ChatAnthropic):
         first["cache_control"] = {"type": "ephemeral"}
@@ -422,18 +440,31 @@ def language(text: str) -> str:
     return "Hebrew" if hebrew >= len(re.findall(r"[A-Za-z]", text)) else "English"
 
 
-def write(ctx: Context, step: str, shared: str, rest: str, question: str) -> Draft:
+ANALYSIS = (
+    "\n\nThis is an analytic question: write it as a parliamentary analyst would (see "
+    "'Analytic answers' in your instructions) — the key insights first, then the substance of "
+    "each main topic, then the numbers that frame it."
+)
+
+
+def write(ctx: Context, step: str, shared: str, state: State, rest: str) -> Draft:
     """The writer's answer in the question's language (the findings are often Hebrew); once
-    more if it stopped mid-sentence or came back in the other language."""
+    more if it stopped mid-sentence or came back in the other language. Analytic questions go
+    to the analysis writer, with the planner's brief."""
+    question, writer = state["question"], "writer"
+    if state.get("brief"):
+        rest += f"\n\nWhat the user wants (the planner's brief): {state['brief']}"
+    if state.get("analysis"):
+        writer, rest = "analysis_writer", rest + ANALYSIS
     lang = language(question)
     rest += f"\n\nWrite the answer and the caveats in {lang}."
-    result: Draft = structured(ctx, step, Draft, shared, rest)
+    result: Draft = structured(ctx, step, Draft, shared, rest, writer)
     if cut_off(result.answer):
         again = rest + "\n\nYour last answer stopped mid-sentence. Write it complete, shorter."
-        result = structured(ctx, step, Draft, shared, again)
+        result = structured(ctx, step, Draft, shared, again, writer)
     elif language(result.answer) != lang:
         again = rest + f"\n\nYour last answer was not in {lang}. Write it all in {lang}."
-        result = structured(ctx, step, Draft, shared, again)
+        result = structured(ctx, step, Draft, shared, again, writer)
     return result
 
 
@@ -445,7 +476,7 @@ def draft(state: State, runtime: Runtime[Context]) -> State:
     if assumed := state.get("assumptions"):  # shown under the answer; frame it accordingly
         rest += "\n\nThe plan assumed (they are listed under your answer):\n" + "\n".join(
             f"- {a}" for a in assumed)  # fmt: skip
-    result = write(ctx, "draft", evidence(state["results"], sources), rest, state["question"])
+    result = write(ctx, "draft", evidence(state["results"], sources), state, rest)
     return {"draft": result.model_dump(), "sources": sources}
 
 
@@ -509,7 +540,7 @@ def revise(state: State, runtime: Runtime[Context]) -> State:
         "Add no new fact. Write it as clean final text: no wrong values left in, no editing "
         "notes. Say in caveats, in the answer's language, what you removed."
     )
-    result = write(ctx, "revise", evidence(state["results"], sources), rest, state["question"])
+    result = write(ctx, "revise", evidence(state["results"], sources), state, rest)
     if cut_off(result.answer):  # keep the draft; finish says it was not fully verified
         return {"revised": False}
     return {"draft": result.model_dump(), "revised": True}
@@ -678,6 +709,7 @@ def ask(
         "results": final.get("results", []),
         "revised": bool(final.get("revised")),
         "assumptions": final.get("assumptions") or [],
+        "brief": final.get("brief", ""),
         "follow_ups": (final.get("draft") or {}).get("follow_ups") or [],
         "cost_by_step": {k: round(v, 5) for k, v in ctx.budget.by_step.items()},
         "usage": ctx.budget.usage.model_dump() | {"steps": ctx.budget.steps,

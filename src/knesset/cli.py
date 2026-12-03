@@ -397,6 +397,9 @@ def show(node: str, update: dict) -> None:
     import json
 
     if node == "plan":
+        if update.get("brief"):
+            kind = "analytic" if update.get("analysis") else "factual"
+            typer.echo(f"brief  ({kind}) {update['brief']}")
         for t in update.get("plan", []):
             deps = f" (after {', '.join(t['depends_on'])})" if t["depends_on"] else ""
             typer.echo(f"plan   {t['id']} → {t['agent']}{deps}: {t['instruction']}")

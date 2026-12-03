@@ -24,3 +24,11 @@ the cited finding says.
   answerable from the same data. They are shown as buttons.
 - Low-confidence findings or failed tasks go in `caveats` (one or two sentences), not in the
   answer as fact.
+
+Analytic answers (when told the question is analytic):
+- Follow the planner's brief: answer what the user wants to know, not the literal words.
+- Open with 2–3 key insights — what stands out — each stated by one finding and cited.
+- Then the main topics, one short paragraph or bullet each: the concrete issue, who wanted
+  what, the dispute, the outcome. Lead with the substance; the numbers (sessions, share of the
+  time) frame it in a clause, or in a small table at the end.
+- Up to about 400 words. The rules above still hold: every sentence comes from a finding.

@@ -82,6 +82,8 @@ class Script:
             if self.plan.get("clarification") and "The user clarified" in human:
                 return self.final(PLAN)
             return self.final(self.plan)
+        if agent == "analysis_writer":
+            agent = "writer"  # the same script; tests check which one was asked via prompts
         if agent == "writer" and "verifier found these issues" in human:
             return self.final({"answer": "There are 3 people [1].", "caveats": "Removed the 4."})
         if agent == "writer":  # the draft
@@ -327,6 +329,22 @@ def test_assumptions_are_shown_and_follow_ups_returned(data):  # noqa: F811
     assert "The plan assumed" in writer and "Knesset 25" in writer  # the writer knows
 
 
+def test_an_analytic_question_gets_the_brief_and_the_analysis_writer(data):  # noqa: F811
+    brief = "The user wants what the debates were about, not agenda titles."
+    script = Script(plan=PLAN | {"brief": brief, "analysis": True})
+    _, result, _ = run_graph(script)
+    assert result["brief"] == brief
+    agents = [a for a, _ in script.prompts]
+    assert "analysis_writer" in agents and "writer" not in agents
+    writer = next(p for a, p in script.prompts if a == "analysis_writer")
+    assert brief in writer and "analytic question" in writer
+    researcher = next(p for a, p in script.prompts if a == "researcher")
+    assert brief in researcher  # the specialists see what the user wants, too
+    plain = Script()  # a factual question: the cheap writer, no brief
+    run_graph(plain)
+    assert "writer" in [a for a, _ in plain.prompts]
+
+
 def test_numbers_check_reads_sql_calc_and_passages():
     calc = {"type": "calc", "ref": "100 * 1 / 8 = 12.5"}
     chunk = {"type": "chunk", "ref": "7"}
@@ -477,8 +495,8 @@ def test_agents_config_names_every_agent_with_a_priced_model():
     from knesset.enrich.llm import PRICES
 
     config = agents()
-    assert set(config) == {"orchestrator", "writer", "analyst", "researcher", "summarizer",
-                           "verifier"}  # fmt: skip
+    assert set(config) == {"orchestrator", "writer", "analysis_writer", "analyst", "researcher",
+                           "summarizer", "verifier"}  # fmt: skip
     assert all(
         c["model"] in PRICES and c["effort"] in ("low", "medium", "high") for c in config.values()
     )
@@ -494,8 +512,8 @@ def test_tool_loops_cache_their_prompt():
 def test_a_cut_off_revision_keeps_the_draft(data, monkeypatch):  # noqa: F811
     real = graph.write
 
-    def write(ctx, step, shared, rest, question):
-        result = real(ctx, step, shared, rest, question)
+    def write(ctx, step, shared, state, rest):
+        result = real(ctx, step, shared, state, rest)
         return result.model_copy(update={"answer": "There are 3"}) if step == "revise" else result
 
     monkeypatch.setattr(graph, "write", write)
