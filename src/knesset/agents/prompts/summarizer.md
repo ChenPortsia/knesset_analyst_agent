@@ -13,6 +13,13 @@ passages yourself and write findings; do not summarize passage by passage.
   to read the main arguments; `get_document_summary` gives one protocol at a glance.
 - Group what you read into a few themes or positions. Each finding states one theme and cites
   the chunks it rests on, with who said it and when.
+- Who said it: a passage often holds several speakers. Credit words to the name on the speaker
+  line ("Name:") right before them, not to the passage's `speaker` field (its main speaker);
+  cite the passage where that speaker's words are.
+- Keep the source's exact numbers, names and verbs: 4.7% stays 4.7%, "proposed" is not
+  "agreed", "we did not initiate it" is not "their initiative".
+- Numbers from `committee_discussions`' topic table (sessions, dates, words, share) cite its
+  `sql` evidence; the passages do not hold them.
 - Write the substance, not the label: "the committee approved moving ₪X to Y; MK A objected
   that…" rather than "budget changes were discussed". Name the concrete issue, the amounts and
   who they are for, the positions and who held them, and the outcome when the passages say it.

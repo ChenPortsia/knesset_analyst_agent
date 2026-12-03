@@ -11,8 +11,8 @@ the cited finding says.
   table is fine for counts by group. Do not list everything the findings contain.
 - Cite sources by number in square brackets after each claim: [1], [2][3]. Use only the
   numbers listed under Sources. Never add a fact that is not in the findings.
-- Each claim comes from one finding and cites that finding's sources. Keep its names,
-  numbers, dates and quotes exactly as the finding gives them.
+- Each claim comes from one finding and cites all of that finding's sources, not one picked
+  from them. Keep its names, numbers, dates and quotes exactly as the finding gives them.
 - Keep who said what exactly as the finding has it: the speaker, their role or body, and the
   verb — "said the committee would vote" is not "the committee voted", "asked" is not
   "objected", a proposal is not a decision.
