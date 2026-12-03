@@ -510,7 +510,10 @@
 - Analytic questions go to a separate writer, `analysis_writer` in agents.yaml (Sonnet, medium), told to open with 2–3 insights, then each topic's substance, then the numbers (about 400 words). Factual questions keep the cheap Haiku writer.
 - Eval: three "essence" questions (`finance_essence`, `economy_essence`, `health_essence`), graded by markers of substance (amounts, ministries, positions, outcomes).
 - Measured on the Mac: the Finance question $0.056, 96 s, passed without revision; the three essence questions 0.81 on average, $0.072 and 120 s per question, all three revised.
-- Fixed: each agent worked out "the last three months" itself (two windows in one answer, and Knesset 26 taken as "current" with no sessions). The planner now gets "Data as of" (the latest session and its Knesset, the latest protocol, today) and writes exact dates in every task. Tests: 190.
+- Fixed: each agent worked out "the last three months" itself (two windows in one answer, and Knesset 26 taken as "current" with no sessions). The planner now gets "Data as of" (the latest session and its Knesset, the latest protocol, today) and writes exact dates in every task.
+- Second eval (12:12): finance 1.00, health 0.67, economy 0.00 — the "latest protocol" was any document (a Knesset 26 bill), so the window ran to December and the planner took Knesset 26's Economic Affairs Committee, which has no protocols yet. Now: the latest *committee* protocol and its Knesset, used for "what was discussed" questions.
+- `committee_discussions` passages: of the 15 most relevant hits per topic, the longest turns, one per speaker (up to 1,500 characters each) — where people argue, rather than the chair reading the title or a clause.
+- Caveats are about the data only (coverage, periods, outcomes not recorded) — never about removed or corrected claims, groupings, tools or checks; the revision no longer reports what it removed. Tests: 191.
 
 **Open**
 - To do on the Mac: real questions in the UI, two users with separate histories, notebook 09 with Phoenix.

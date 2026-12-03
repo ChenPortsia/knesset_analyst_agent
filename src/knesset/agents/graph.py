@@ -80,7 +80,10 @@ class Plan(BaseModel):
 
 class Draft(BaseModel):
     answer: str = Field(description="The answer in the question's language, citing [n]")
-    caveats: str = Field(description="What is uncertain or missing; empty if nothing")
+    caveats: str = Field(
+        description="Limits of the data behind the answer (coverage, periods, missing "
+        "outcomes); never how the answer was made; empty if nothing"
+    )
     follow_ups: list[str] = Field(
         default_factory=list,
         description="2–3 short questions the user could ask next to go deeper, in the "
@@ -300,19 +303,22 @@ def start(state: State, runtime: Runtime[Context]) -> State:
 
 def data_dates() -> str:
     """Where the data ends, for relative periods ("the last quarter"): the latest committee
-    session and its Knesset, and the latest protocol read; empty when unknown."""
+    session and the latest committee protocol read, with their Knessets; empty when unknown."""
     try:
         (r,) = rows(
             """select s.start_date::date as session, s.knesset_num as knesset,
-                      (select max(doc_date)::date from text.documents
-                       where status = 'done' and doc_date <= now()) as protocol
-               from marts.fct_committee_session s where s.start_date <= now()
-               order by s.start_date desc limit 1"""
+                      d.doc_date::date as protocol, d.knesset_num as protocol_knesset
+               from marts.fct_committee_session s,
+                    lateral (select doc_date, knesset_num from text.documents
+                             where status = 'done' and parent_type = 'committee_session'
+                               and doc_date <= now() order by doc_date desc limit 1) d
+               where s.start_date <= now() order by s.start_date desc limit 1"""
         )
     except Exception:  # noqa: BLE001 — no data yet: plan without it
         return ""
-    return (f"Data as of: the latest committee session {r['session']} (Knesset {r['knesset']}), "
-            f"the latest protocol {r['protocol']}; today {time.strftime('%Y-%m-%d')}.")  # fmt: skip
+    return (f"Data as of: the latest committee session {r['session']} (Knesset {r['knesset']}); "
+            f"the latest committee protocol read {r['protocol']} (Knesset "
+            f"{r['protocol_knesset']}); today {time.strftime('%Y-%m-%d')}.")  # fmt: skip
 
 
 def plan(state: State, runtime: Runtime[Context]) -> State:
@@ -557,7 +563,7 @@ def revise(state: State, runtime: Runtime[Context]) -> State:
         f"\n\nThe verifier found these issues:\n{tag('issues', issues)}\n\n"
         "Rewrite the answer: remove or correct each flagged claim, or state it as uncertain. "
         "Add no new fact. Write it as clean final text: no wrong values left in, no editing "
-        "notes. Say in caveats, in the answer's language, what you removed."
+        "notes, and no word in the answer or the caveats about what was removed or fixed."
     )
     result = write(ctx, "revise", evidence(state["results"], sources), state, rest)
     if cut_off(result.answer):  # keep the draft; finish says it was not fully verified

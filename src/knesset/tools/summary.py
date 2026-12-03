@@ -1,6 +1,8 @@
 """Summarizer tools: a document's structure at a glance, and what a committee discussed."""
 
-from knesset.search import Filters, search
+from dataclasses import replace
+
+from knesset.search import Filters, Window, search
 from knesset.tools.common import query, rows, tool, truncate
 from knesset.tools.research import shape
 
@@ -54,6 +56,24 @@ def get_document_summary(doc_id: str) -> dict:
     }
 
 
+POOL = 15  # relevant passages per topic to choose the longest turns from
+
+
+def longest_turns(pool: list[Window], k: int) -> list[Window]:
+    """The k longest hits, each as its own window, at most one per speaker."""
+    hits = [replace(w, chunks=[c]) for w in pool for c in w.chunks if c.mark == "hit"]
+    seen, out = set(), []
+    for w in sorted(hits, key=lambda w: -len(w.chunks[0].text)):
+        who = w.chunks[0].person_id or w.chunks[0].speaker
+        if who in seen and who is not None:
+            continue
+        seen.add(who)
+        out.append(w)
+        if len(out) == k:
+            break
+    return out
+
+
 @tool
 def committee_discussions(
     committee: list[int],
@@ -65,8 +85,9 @@ def committee_discussions(
 ) -> dict:
     """What a committee actually discussed in a period: its protocols' agenda sections grouped
     by title (sessions, dates, words spoken and share), each with the most relevant passages of
-    the discussion (speaker, date, text) — read the concrete issues, amounts, positions,
-    disputes and outcomes from them. Committee ids from resolve_entity (one per Knesset)."""
+    the discussion: the longest relevant turns, one per speaker (speaker, date, text) — read
+    the concrete issues, amounts, positions, disputes and outcomes from them. Committee ids
+    from resolve_entity (one per Knesset)."""
     cond, p = ["d.committee_id = any(%(cm)s)", "s.title is not null"], {"cm": committee}
     if knesset:
         cond.append("d.knesset_num = any(%(k)s)")
@@ -96,12 +117,14 @@ def committee_discussions(
     for g in groups:
         docs, items = g.pop("doc_ids"), g.pop("items") or []
         pairs = [tuple(map(int, x.split(":"))) for x in items]
-        k = min(max(per_topic, 1), 5)
-        # the passages of this agenda item (linked chunks), else anything in its sessions
-        windows = search(g["title"], Filters(doc_ids=docs, items=pairs or None), k, 0,
-                         reranker=True) if pairs else []  # fmt: skip
-        windows = windows or search(g["title"], Filters(doc_ids=docs), k, 0, reranker=True)
-        found = shape(windows)
+        # relevant passages of this agenda item (its linked chunks, else its sessions) ...
+        pool = search(g["title"], Filters(doc_ids=docs, items=pairs or None), POOL, 0,
+                      reranker=True) if pairs else []  # fmt: skip
+        pool = pool or search(g["title"], Filters(doc_ids=docs), POOL, 0, reranker=True)
+        # ... and of those, the longest turns, one per speaker: where people argue, rather
+        # than the chair reading out the title or a clause
+        windows = longest_turns(pool, min(max(per_topic, 1), 5))
+        found = shape(windows, hit_chars=1500)
         results += [r | {"topic": truncate(g["title"], 200)} for r in found["results"]]
         evidence += found["evidence"]
         g["title"] = truncate(g["title"], 200)

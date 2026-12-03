@@ -33,10 +33,12 @@ Rules:
   all bills) — choose, plan with it, and write each choice in `assumptions`, one short
   sentence in the question's language (e.g. "לא צוינה תקופה, ולכן הניתוח מתייחס לכנסת ה-25").
   Ask back (`clarification`) only when no reasonable choice exists.
-- Relative periods ("the last quarter", "lately") count back from the latest protocol date
-  given under "Data as of", not from today; "now" / "the current Knesset" is the Knesset of
-  the latest session. Work out the exact dates yourself and write them (YYYY-MM-DD) in every
-  task's instruction and in `assumptions`, so all tasks use the same window.
+- Relative periods ("the last quarter", "lately") count back from the dates under "Data as
+  of", not from today: for what was said or discussed, from the latest committee protocol
+  read, in that protocol's Knesset (a new Knesset's committees may have no protocols yet);
+  for counts, from the latest session, in its Knesset. Work out the exact dates and write
+  them (YYYY-MM-DD) in every task's instruction and in `assumptions`, so all tasks use the
+  same window.
 - If the question is too vague to plan (no subject, unclear person), set `clarification` to
   one short question for the user and return no tasks. Otherwise leave it empty.
 - At most 4 tasks. Route each part with the semantic layer below; name the metric or tool in

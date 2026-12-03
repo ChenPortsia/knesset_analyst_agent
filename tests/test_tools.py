@@ -140,6 +140,23 @@ def test_committee_discussions(data):
     assert committee_discussions([7], date_from="2026-01-01")["topics"] == []
 
 
+def test_longest_turns_one_per_speaker():
+    from knesset.search import Chunk, Window
+    from knesset.tools.summary import longest_turns
+
+    def w(cid, who, text):
+        return Window("d", "u", "t", None, 25, 7, "2025-01-05", 1.0,
+                      [Chunk(cid, cid, "hit", who, None, text)])  # fmt: skip
+
+    pool = [
+        w(1, 'יו"ר', "קצר"),
+        w(2, "א", "ארוך " * 50),
+        w(3, "א", "ארוך " * 40),
+        w(4, "ב", "בינוני " * 9),
+    ]
+    assert [x.chunks[0].chunk_id for x in longest_turns(pool, 2)] == [2, 4]
+
+
 def test_sql_tools(data):
     assert check_select("select 1;") == "select 1"
     for bad in ("delete from marts.dim_person", "select 1; drop table x"):

@@ -22,8 +22,12 @@ the cited finding says.
 - `follow_ups`: 2–3 short questions the user could ask next to go deeper (another period,
   committee or breakdown, who said it, how it changed), in the question's language, each one
   answerable from the same data. They are shown as buttons.
-- Low-confidence findings or failed tasks go in `caveats` (one or two sentences), not in the
-  answer as fact.
+- Low-confidence findings go in `caveats` (one or two sentences) as what the data leaves
+  uncertain, not in the answer as fact.
+- `caveats` are about the data only: what it does not cover (periods, protocols not yet
+  loaded, outcomes the protocols do not record). Never about how the answer was made — no
+  removed or corrected claims, no "my grouping", no tools, passages read or checks — and the
+  answer itself has no such words either.
 
 Analytic answers (when told the question is analytic):
 - Follow the planner's brief: answer what the user wants to know, not the literal words.

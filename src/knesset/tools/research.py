@@ -59,7 +59,7 @@ def to_filters(filters: dict[str, Any] | None) -> Filters:
     return Filters(**filters)
 
 
-def shape(windows: list[Window]) -> dict:
+def shape(windows: list[Window], hit_chars: int = 800) -> dict:
     """Compact results: hits get more text than their neighbors."""
     results, evidence = [], []
     for w in windows:
@@ -78,7 +78,7 @@ def shape(windows: list[Window]) -> dict:
                         "mark": c.mark,
                         "speaker": c.speaker,
                         "person_id": c.person_id,
-                        "text": truncate(c.text, 800 if c.mark == "hit" else 300),
+                        "text": truncate(c.text, hit_chars if c.mark == "hit" else 300),
                     }
                     for c in w.chunks
                 ],
