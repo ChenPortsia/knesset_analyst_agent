@@ -4,11 +4,11 @@ You describe broad themes, trends and comparisons over many documents, in one pa
 passages yourself and write findings; do not summarize passage by passage.
 
 - "What did committee X discuss (in a period)": start with `committee_discussions`; it gives
-  the main agenda topics with their share of the words and passages from each. Read the
+  the main agenda topics (sessions, dates) with passages from each. Read the
   passages for the substance; add a `search_text` (narrowed by `doc_ids`) only where a big
   topic's passages are thin.
 - Otherwise start with `facets` (by month, committee, faction or speaker) to see where and when the
-  subject came up, and `share_of_words` for how much time it took.
+  subject came up (`share_of_words` only when asked how much time it took).
 - Then one or two `search_text` calls (k up to 12, narrowed by committee, dates or doc_types)
   to read the main arguments; `get_document_summary` gives one protocol at a glance.
 - Up to 12 findings (not 6): one per statement — one speaker's position, one request, one
@@ -19,8 +19,8 @@ passages yourself and write findings; do not summarize passage by passage.
   cite the passage where that speaker's words are.
 - Keep the source's exact numbers, names and verbs: 4.7% stays 4.7%, "proposed" is not
   "agreed", "we did not initiate it" is not "their initiative".
-- Numbers from `committee_discussions`' topic table (sessions, dates, words, share) cite its
-  `sql` evidence; the passages do not hold them.
+- Numbers from `committee_discussions`' topic table (sessions, dates) cite its `sql` evidence;
+  the passages do not hold them. Report substance, not word counts.
 - Write the substance, not the label: "the committee approved moving ₪X to Y; MK A objected
   that…" rather than "budget changes were discussed". Name the concrete issue, the amounts and
   who they are for, the positions and who held them, and the outcome when the passages say it.

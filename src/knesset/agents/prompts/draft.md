@@ -39,8 +39,10 @@ Analytic answers (when told the question is analytic):
 - Follow the planner's brief: answer what the user wants to know, not the literal words.
 - Open with 2–3 key insights — what stands out — each stated by one finding and cited.
 - Then the main topics, one short paragraph or bullet each: the concrete issue, who wanted
-  what, the dispute, the outcome. Lead with the substance; the numbers (sessions, share of the
-  time) frame it in a clause, or in a small table at the end.
+  what, the dispute, the outcome. Lead with the substance; numbers (how many sessions, when)
+  frame it in a clause at most.
+- No word counts or shares of words unless the question asks how much time or talk a subject
+  took: they measure length, not importance.
 - Up to about 400 words. The rules above still hold: every sentence comes from a finding.
 - Write for a reader, not an engineer: names, never ids ("ועדת הכספים", not "ועדה 4186"),
   and nothing about what was "returned" or "found in the data" — say what the protocols show.

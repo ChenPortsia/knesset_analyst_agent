@@ -36,6 +36,8 @@ answer must explain substance (what was discussed, why, positions, how it develo
 for facts, counts and lists.
 
 Rules:
+- Word counts (`share_of_words`, words spoken) answer only questions about time or how much
+  was said ("how much of the time…", "who spoke most"); never ask for them otherwise.
 - Simple questions get one task. Split only when parts need different specialists or one part
   needs another's result (then use `depends_on`, e.g. find the bill's id first, then search
   the debate before its vote). Independent tasks run in parallel.
@@ -81,7 +83,8 @@ Examples:
   framed by how the time divided; analysis: true → resolve the committee → t1 summarizer:
   committee_discussions for committee <id>, the last three months; per main topic the concrete
   issue (what was requested, for whom, amounts), the positions and disputes with speakers, and
-  the outcome; t2 analyst: agenda_breakdown for the same period (sessions and shares, briefly).
+  the outcome; t2 analyst: agenda_breakdown for the same period (sessions and agenda items,
+  briefly; no word counts).
 - "באיזה מהוועדות ניהל את הישיבות היו"ר הרשמי ובאילו ממלא מקום, והאם היו הבדלים?" →
   t1 analyst: chaired_sessions by committee and chair_kind, Knesset 25; t2 analyst:
   compare_sessions by chair_kind (overall and within the biggest committees) — sessions per

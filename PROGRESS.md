@@ -528,6 +528,9 @@
 - Input: 1–1,000 characters, checked in code before any model call (`ask`, the UI, the CLI); one question at a time per UI user.
 - Not built (by choice): limits on profiling private individuals; a guardrail eval set. Tests: 196.
 
+**Less word counting (3 Dec 2026, the user)**
+- Answers led with word counts ("66,512 words", "4.1% of the words") — length, not importance. Word counts now answer only questions about time or how much was said: `committee_discussions` returns sessions and dates (still ordered by the biggest discussions); the analyst measures themes by agenda appearances; the writer frames topics with sessions and dates at most; the planner asks for `share_of_words` only for time questions. The analyst no longer reports how it grouped the themes (it surfaced as process caveats). Tests: 196.
+
 **Open**
 - To do on the Mac: real questions in the UI, two users with separate histories, notebook 09 with Phoenix.
 - Fixed (30 Nov 2026): element contents (source panels, tables, CSV, charts) are stored in `app.files` through a Chainlit storage client (`ui/files.py`, migration `009_files_app.sql`), so a reopened conversation shows them again; `/files/<key>` serves a file only to the owner of its thread (404 otherwise). Checked live: a reopened thread shows the chunk panel, table and CSV. The files are in the backups with the rest of the database.

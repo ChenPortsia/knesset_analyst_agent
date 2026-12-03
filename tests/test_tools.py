@@ -131,10 +131,11 @@ def test_document_summary(data):
 
 def test_committee_discussions(data):
     d = json_ok(committee_discussions([7], date_from="2025-01-01", date_to="2025-01-31"))
-    assert [(t["title"], t["sessions"], t["pct"]) for t in d["topics"]] == [
-        ("תקציב המדינה", 1, 75.0),
-        ("הרכבת", 1, 25.0),
+    assert [(t["title"], t["sessions"]) for t in d["topics"]] == [
+        ("תקציב המדינה", 1),  # the bigger discussion first; no word counts to report
+        ("הרכבת", 1),
     ]
+    assert "words" not in d["topics"][0]
     assert {r["topic"] for r in d["results"]} == {"תקציב המדינה", "הרכבת"}
     assert d["evidence"][0]["type"] == "sql" and d["evidence"][1]["type"] == "chunk"
     assert committee_discussions([7], date_from="2026-01-01")["topics"] == []

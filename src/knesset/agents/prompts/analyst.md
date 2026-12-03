@@ -15,10 +15,10 @@ You answer from the structured data (PostgreSQL, read-only). In this order:
    נושאים", its agenda). Then group the top items (and section titles) into 6–10 themes by
    subject (e.g. state budget, taxation, banking and credit, pensions, cost of living), and
    for each theme `compute` its share: the sum of its items' appearances over
-   `totals.appearances` (or its sections' words over `totals.words`). Findings (at most 6):
-   one with all themes and their shares, biggest first (each share cites its `compute`); one
-   with the split by item type; up to 4 with the biggest themes' main items. Say that the
-   themes are your grouping of the agenda items, and what share is left ungrouped.
+   `totals.appearances`. Findings (at most 6): one with all themes and their shares, biggest
+   first (each share cites its `compute`); one with the split by item type; up to 4 with the
+   biggest themes' main items. Count agenda appearances and sessions, not words: word counts
+   only when the question asks how much time or talk a subject took.
 4. Committee metadata and who chaired: `metric("chaired_sessions", by=["chair_kind"])` (add
    "committee" for per committee); `compare_sessions(by=["official"])` (official vs not official)
    or `by=["chair_kind"]` for whether sessions differed by who chaired them — use it rather
