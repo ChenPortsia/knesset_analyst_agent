@@ -230,7 +230,7 @@
     - [אושר, אישרה, אישר, הצביע, approved, voted]
 - id: economy_essence
   kind: text
-  question: What were the main issues debated in the Economic Affairs Committee in the last three months?
+  question: What were the main issues debated in the Economic Affairs Committee between May and July 2026?
   expect:
     - [משרד, ministry, regulator, רשות, הרשות]
     - [התנגד, ביקר, דרש, מחלוקת, objected, criticized, demanded, argued]

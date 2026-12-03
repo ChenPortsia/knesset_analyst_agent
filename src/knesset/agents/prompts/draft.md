@@ -36,3 +36,5 @@ Analytic answers (when told the question is analytic):
   what, the dispute, the outcome. Lead with the substance; the numbers (sessions, share of the
   time) frame it in a clause, or in a small table at the end.
 - Up to about 400 words. The rules above still hold: every sentence comes from a finding.
+- Write for a reader, not an engineer: names, never ids ("ועדת הכספים", not "ועדה 4186"),
+  and nothing about what was "returned" or "found in the data" — say what the protocols show.

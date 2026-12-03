@@ -31,7 +31,8 @@ Rules:
 - When the question leaves something open that you can reasonably choose — the period ("now"
   → the current Knesset), which Knesset, committee or plenum, what counts (bills passed, or
   all bills) — choose, plan with it, and write each choice in `assumptions`, one short
-  sentence in the question's language (e.g. "לא צוינה תקופה, ולכן הניתוח מתייחס לכנסת ה-25").
+  sentence in the question's language (e.g. "לא צוינה תקופה, ולכן הניתוח מתייחס לכנסת ה-25"),
+  in the user's terms: names and dates, never ids.
   Ask back (`clarification`) only when no reasonable choice exists.
 - Relative periods ("the last quarter", "lately") count back from the dates under "Data as
   of", not from today: for what was said or discussed, from the latest committee protocol
