@@ -1,4 +1,4 @@
-"""Researcher tools: what was said, by whom, where; and how much time each subject took."""
+"""Researcher tools: what was said, by whom, where, and how often a subject came up."""
 
 from dataclasses import fields
 from typing import Any
@@ -35,8 +35,7 @@ FACETS = {  # by → (label expression, joins)
 
 
 HINTS = {  # filter names agents tried, and what to do instead
-    "query": "A topic is not a filter: facets(by=…, query=…) counts chunks about it, and "
-    "share_of_words takes sections, speakers or committees",
+    "query": "A topic is not a filter: facets(by=…, query=…) counts chunks about it",
     "parent_type": 'Use doc_types, e.g. ["plenum_session"] or ["committee_session"]',
     "dates": "Use date_from and date_to (YYYY-MM-DD)",
 }
@@ -178,89 +177,3 @@ def facets(by: str, filters: dict[str, Any] | None = None, query: str | None = N
         p,
     )
     return {"by": by, "counts": counts, "evidence": [{"type": "sql", "ref": sql}]}
-
-
-SHARE_BY = {  # by → (label over `b`, extra joins); `b` = the speaker rows in scope
-    "section": ("coalesce(b.title, '(פתיחה)')", ""),
-    "speaker": (
-        "coalesce(pe.full_name, b.speaker_raw)",
-        "left join marts.dim_person pe using (person_id)",
-    ),
-    "faction": (  # people outside the marts (officials, guests) apart from MKs without a faction
-        """case when fac.faction_name is not null then fac.faction_name
-                when b.person_id is null then '(לא חברי כנסת / לא זוהו)'
-                else '(ללא סיעה)' end""",
-        "left join fac using (person_id, doc_date)",
-    ),
-    "committee": (
-        "coalesce(cm.committee_name, b.committee_id::text)",
-        "left join marts.dim_committee cm using (committee_id)",
-    ),
-}
-# The speaker's faction on the day: once per (person, date), with a hash join on person.
-FACTIONS = """, fac as (
-    select distinct on (x.person_id, x.doc_date) x.person_id, x.doc_date, pp.faction_name
-    from (select distinct person_id, doc_date from b where person_id is not null) x
-    join marts.fct_person_position pp on pp.person_id = x.person_id
-         and pp.faction_id is not null and x.doc_date >= pp.start_date
-         and x.doc_date < coalesce(pp.finish_date + interval '1 day', 'infinity')
-    order by x.person_id, x.doc_date, pp.start_date desc)"""
-
-
-@tool
-def share_of_words(by: str, filters: dict[str, Any] | None = None, limit: int = 25) -> dict:
-    """How the spoken words in protocols divide `by` section (agenda item), speaker, faction or
-    committee: words, turns and percent of the total. Filters as in search_text (session-level
-    ones apply: knessets, committee_ids, dates, doc_ids, person_ids, items)."""
-    if by not in SHARE_BY:
-        raise ValueError(f"by must be one of {sorted(SHARE_BY)}")
-    f = to_filters(filters)
-    label, join = SHARE_BY[by]
-    cond, p = ["true"], {}
-    if f.knessets:
-        cond.append("d.knesset_num = any(%(k)s)")
-        p["k"] = f.knessets
-    if f.committee_ids:
-        cond.append("d.committee_id = any(%(cm)s)")
-        p["cm"] = f.committee_ids
-    if f.date_from:
-        cond.append("d.doc_date >= %(from)s")
-        p["from"] = f.date_from
-    if f.date_to:
-        cond.append("d.doc_date < %(to)s::date + 1")
-        p["to"] = f.date_to
-    if f.doc_ids:
-        cond.append("d.doc_id = any(%(docs)s)")
-        p["docs"] = f.doc_ids
-    if f.person_ids:
-        cond.append("sp.person_id = any(%(p)s)")
-        p["p"] = f.person_ids
-    if f.items:
-        cond.append(
-            "(s.item_type_id, s.item_id) in"
-            " (select * from unnest(%(it)s::int[], %(iid)s::bigint[]))"
-        )
-        p["it"], p["iid"] = [t for t, _ in f.items], [i for _, i in f.items]
-    shares, sql = run_query(
-        f"""with b as (
-                select d.doc_id, d.doc_date, d.committee_id, s.title, sp.person_id,
-                       sp.speaker_raw, sp.n_words, sp.n_turns
-                from text.section_speakers sp
-                join text.sections s using (doc_id, ord)
-                join text.documents d using (doc_id)
-                where {" and ".join(cond)}){FACTIONS if by == "faction" else ""}
-            select {label} as value, sum(b.n_words) as words, sum(b.n_turns) as turns,
-                   count(distinct b.doc_id) as sessions
-            from b {join}
-            group by 1 order by 2 desc""",
-        p,
-    )
-    total = sum(r["words"] for r in shares) or 1
-    for r in shares:
-        r["pct"] = round(100 * r["words"] / total, 1)
-    return {
-        "by": by,
-        "total_words": total,
-        "shares": shares[:limit],
-        "evidence": [{"type": "sql", "ref": sql}],  # re-runnable with rerun_sql
-    }

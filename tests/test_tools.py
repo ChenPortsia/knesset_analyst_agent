@@ -6,7 +6,7 @@ from test_search import chunks, encode  # noqa: F401  (the search fixture: 3 doc
 from knesset import search as search_module
 from knesset.db import connect
 from knesset.tools.common import resolve_entity, truncate
-from knesset.tools.research import facets, get_chunks, get_document, search_text, share_of_words
+from knesset.tools.research import facets, get_chunks, get_document, search_text
 from knesset.tools.sql import check_select, describe_schema, make_chart, sql_query
 from knesset.tools.summary import committee_discussions, get_document_summary
 from knesset.tools.verify import rerun_sql, verdict
@@ -103,22 +103,6 @@ def test_facets(data):
     by_committee = facets("committee", query="רכבת")["counts"]
     assert {r["value"] for r in by_committee} == {"ועדת הכספים"}
     assert facets("entity")["counts"] == [{"value": "place: ירושלים", "chunks": 2, "documents": 2}]
-
-
-def test_share_of_words(data):
-    by_section = json_ok(share_of_words("section", {"committee_ids": [7]}))
-    assert by_section["total_words"] == 40
-    assert [(r["value"], r["pct"]) for r in by_section["shares"]] == [
-        ("תקציב המדינה", 75.0),
-        ("הרכבת", 25.0),
-    ]
-    by_faction = share_of_words("faction")["shares"]
-    assert {r["value"]: r["words"] for r in by_faction} == {
-        "(לא חברי כנסת / לא זוהו)": 10,
-        "(ללא סיעה)": 20,
-        "יש עתיד": 10,
-    }
-    assert share_of_words("speaker", {"items": [[2, 900]]})["total_words"] == 30
 
 
 def test_document_summary(data):
@@ -232,12 +216,9 @@ def test_langchain_tools(data):
 
 
 def test_counts_cite_rerunnable_sql(data):
-    """facets and share_of_words cite the SQL they ran; re-running it gives the same numbers."""
+    """facets cites the SQL it ran; re-running it gives the same numbers."""
     f = facets("speaker", {"doc_types": ["committee_session"]}, query="תקציב")
     (ev,) = f["evidence"]
     assert ev["type"] == "sql" and "%(" not in ev["ref"]
     again = rerun_sql(ev["ref"])
     assert [r[0] for r in again["rows"]] == [r["value"] for r in f["counts"]]
-    s = share_of_words("faction", {"committee_ids": [7]})
-    rows = rerun_sql(s["evidence"][0]["ref"])["rows"]
-    assert {r[0]: r[1] for r in rows} == {r["value"]: r["words"] for r in s["shares"]}

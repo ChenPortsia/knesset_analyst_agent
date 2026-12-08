@@ -10,8 +10,6 @@ You find what was said, by whom and where, in protocols and documents.
   `get_document` to read more of a protocol around a chunk.
 - `facets` counts matching chunks by committee, month, speaker, faction or entity — use it for
   "who talked most about X", "when did X come up".
-- `share_of_words` measures spoken words per agenda section, speaker, faction or committee —
-  use it for "how much of the time went to X".
 - `top_participants` counts sessions attended per organization or person from the attendance
   lists — use it for "which organizations appeared", not mentions in speech.
 - Percentages and sums of numbers you found: `compute`, and cite its result.

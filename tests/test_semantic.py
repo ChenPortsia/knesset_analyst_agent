@@ -162,12 +162,12 @@ def test_bill_votes_finds_the_final_vote(marts):
 
 def test_agenda_breakdown_counts_a_committees_agenda(marts):
     result = agenda_breakdown([7], [25])
-    assert result["totals"] == {"sessions": 2, "appearances": 3, "words": 30}  # plenum: not
+    assert result["totals"] == {"sessions": 2, "appearances": 3}  # plenum: not
     assert result["by_type"] == [{"item_type": "הצעת חוק", "agenda_items": 2},
                                  {"item_type": "נושא לדיון בוועדה", "agenda_items": 1}]  # fmt: skip
     assert result["top_items"][0] == {"item": "חוק א", "agenda_items": 2}
-    assert result["words_by_section"] == [{"section": "חוק א", "words_spoken": 30}]
-    assert len(result["evidence"]) == 6
+    assert "words_by_section" not in result  # no word counts: they measure length
+    assert len(result["evidence"]) == 4
     for e in result["evidence"]:  # every number re-runs from its cited SQL
         sql_query(e["ref"])
     assert agenda_breakdown([7], [25], date_from="2025-02-01")["totals"]["appearances"] == 1

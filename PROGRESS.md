@@ -531,6 +531,10 @@
 **Less word counting (3 Dec 2026, the user)**
 - Answers led with word counts ("66,512 words", "4.1% of the words") — length, not importance. Word counts now answer only questions about time or how much was said: `committee_discussions` returns sessions and dates (still ordered by the biggest discussions); the analyst measures themes by agenda appearances; the writer frames topics with sessions and dates at most; the planner asks for `share_of_words` only for time questions. The analyst no longer reports how it grouped the themes (it surfaced as process caveats). Tests: 196.
 
+**No word counts (8 Dec 2026, the user)**
+- `share_of_words` is removed (tool, prompts, semantic layer, docs), and `agenda_breakdown` no longer returns words; the planner is told not to plan word counts. The `words_spoken` metric stays in the semantic layer, unused by the prompts.
+- `knesset trace [<id>]` writes one question's full trace from Phoenix as Markdown (`logs/traces/<id>.md`), to read or share. Tests: 195.
+
 **Open**
 - To do on the Mac: real questions in the UI, two users with separate histories, notebook 09 with Phoenix.
 - Fixed (30 Nov 2026): element contents (source panels, tables, CSV, charts) are stored in `app.files` through a Chainlit storage client (`ui/files.py`, migration `009_files_app.sql`), so a reopened conversation shows them again; `/files/<key>` serves a file only to the owner of its thread (404 otherwise). Checked live: a reopened thread shows the chunk panel, table and CSV. The files are in the backups with the rest of the database.

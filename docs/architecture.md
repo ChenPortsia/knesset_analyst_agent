@@ -41,8 +41,8 @@ flowchart TB
     O["<b>Orchestrator</b> · Sonnet<br/>plans, resolves names<br/><code>resolve_entity</code>"]
     O --> AN & RE & SU
     AN["<b>Analyst</b> · Haiku<br/><code>metric · bill_votes · agenda_breakdown<br/>compare_sessions · sql_query · describe_schema<br/>compute · resolve_entity · make_chart</code>"]
-    RE["<b>Researcher</b> · Haiku<br/><code>search_text · get_document · facets<br/>share_of_words · top_participants<br/>compute · resolve_entity</code>"]
-    SU["<b>Summarizer</b> · Haiku<br/><code>search_text · facets · share_of_words<br/>get_document_summary · get_document</code>"]
+    RE["<b>Researcher</b> · Haiku<br/><code>search_text · get_document · facets<br/>top_participants · compute<br/>resolve_entity</code>"]
+    SU["<b>Summarizer</b> · Haiku<br/><code>committee_discussions · search_text · facets<br/>get_document_summary · get_document</code>"]
     AN & RE & SU -->|findings with evidence| WR["<b>Writer</b> · Haiku, effort low<br/>draft and revise"]
     WR --> VE["<b>Verifier</b> · Haiku<br/><code>get_chunks · rerun_sql</code><br/>+ numbers checked in code"]
     AN -. "A2A (optional)" .- X[(agent-analyst)]
@@ -58,7 +58,7 @@ flowchart TB
     end
     subgraph Tools["tools/ (plain typed functions, JSON + evidence)"]
       T1[search_text · get_document · get_chunks]
-      T2[facets · share_of_words · get_document_summary]
+      T2[facets · committee_discussions · get_document_summary]
       T3[metric · bill_votes · sql_query · describe_schema · make_chart]
       T5[agenda_breakdown · compare_sessions · top_participants · compute]
       T4[resolve_entity · rerun_sql]

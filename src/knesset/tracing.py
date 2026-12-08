@@ -153,3 +153,37 @@ def recent_questions(n: int = 10, pages: int = 20) -> list[dict]:
         out.append(a | {"start_time": s.get("start_time"), "end_time": s.get("end_time"),
                         "trace_id": (s.get("context") or {}).get("trace_id")})  # fmt: skip
     return out
+
+
+def trace_markdown(trace_id: str, limit: int = 1500) -> str:
+    """One question's trace as Markdown, to read or share: every span in time order, indented
+    under its parent, with its duration, a tool's arguments and each model or tool output
+    (cut to `limit` characters). Prompts are left out (they are on the Prompts page)."""
+    url = f"{settings().phoenix_url}/v1/projects/{PROJECT}/spans"
+    resp = httpx.get(url, params={"trace_id": trace_id, "limit": 1000}, timeout=30)
+    resp.raise_for_status()
+    spans = sorted(resp.json()["data"], key=lambda s: s["start_time"])
+    by_id = {s["context"]["span_id"]: s for s in spans}
+
+    def depth(span: dict) -> int:
+        d, parent = 0, span.get("parent_id")
+        while parent in by_id and d < 20:
+            d, parent = d + 1, by_id[parent].get("parent_id")
+        return d
+
+    lines = [f"# Trace {trace_id}", ""]
+    for s in spans:
+        a = flatten(s.get("attributes") or {})
+        if s["name"] == "question":
+            lines += [f"**Question:** {a.get('question', '')}", f"**Path:** {a.get('path', '')}",
+                      f"**Cost:** ${float(a.get('cost_usd') or 0):.3f} · steps {a.get('steps')}",
+                      ""]  # fmt: skip
+        pad = "  " * depth(s)
+        lines.append(f"{pad}- **{s['name']}** ({s.get('span_kind', '')})")
+        for key in ("tool.args", "llm.model_name", "limit", "declined"):
+            if a.get(key):
+                lines.append(f"{pad}  - {key}: {str(a[key])[:limit]}")
+        if out := a.get("output.value"):
+            text = str(out)[:limit].replace("\n", " ")
+            lines.append(f"{pad}  - output: {text}")
+    return "\n".join(lines) + "\n"

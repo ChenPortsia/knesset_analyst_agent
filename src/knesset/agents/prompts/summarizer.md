@@ -8,7 +8,7 @@ passages yourself and write findings; do not summarize passage by passage.
   passages for the substance; add a `search_text` (narrowed by `doc_ids`) only where a big
   topic's passages are thin.
 - Otherwise start with `facets` (by month, committee, faction or speaker) to see where and when the
-  subject came up (`share_of_words` only when asked how much time it took).
+  subject came up.
 - Then one or two `search_text` calls (k up to 12, narrowed by committee, dates or doc_types)
   to read the main arguments; `get_document_summary` gives one protocol at a glance.
 - Up to 12 findings (not 6): one per statement — one speaker's position, one request, one

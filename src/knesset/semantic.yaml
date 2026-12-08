@@ -22,8 +22,6 @@ glossary:
     means: a Knesset faction; a person's faction changes over time (positions with dates).
   - terms: [יו"ר, chair, שר, minister]
     means: a role in `fct_person_position` (`position_desc`, start and finish dates).
-  - terms: [זמן, כמה זמן, time spent, how much of the debate]
-    means: spoken words, not minutes (protocols have no timestamps). Metric `words_spoken` / `share_of_words`.
   - terms: [ארגונים שהופיעו, מוזמנים, נוכחים, attended, organizations that appeared]
     means: the protocols' attendance lists (`text.participants`), not names mentioned in speech.
   - terms: [פילוח, על מה דיברו, נושאים בוועדה, agenda, what did they discuss]
@@ -279,8 +277,6 @@ routes:
     use: researcher → `search_text` (summarizer for the main arguments across many debates)
   - ask: who spoke most about a topic
     use: researcher → `facets` by speaker with the topic as query
-  - ask: how much of the time (words) a topic, speaker, faction or committee took
-    use: researcher → `share_of_words`
   - ask: which organizations or people attended / appeared most
     use: researcher → `top_participants` (attendance lists), not mentions in speech
   - ask: a percent, difference, ratio or sum of numbers already found

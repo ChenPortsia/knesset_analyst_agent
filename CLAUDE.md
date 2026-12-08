@@ -46,6 +46,7 @@ The full plan is in `PLAN.md`. Status per phase is in `PROGRESS.md`.
 - Agent models and effort: `src/knesset/agents/agents.yaml` (not `.env`); limits stay in `.env`
 - Semantic layer (what the data means, for the agents): `src/knesset/semantic.yaml`; add a metric there rather than a new SQL tool
 - `uv run knesset traces [--n 10]` — recent agent questions from Phoenix: path, verdict, cost, steps, answer
+- `uv run knesset trace [<trace id>]` — one question's full trace (plan, tool calls and outputs, findings, check, answer) as Markdown in `logs/traces/` (default: the latest question)
 - `uv run knesset topics` — load `src/knesset/enrich/topics.yaml` into `text.topics`
 - `uv run knesset label` — hand-label the gold set (`eval/labeled_chunks.jsonl`)
 - `uv run knesset topics-teach --n 500 [--dry-run]` — paid: LLM teacher labels (Batch API, capped by `TOPIC_BUDGET_USD`); `topics-collect`, `topics-eval`, `topics-apply`

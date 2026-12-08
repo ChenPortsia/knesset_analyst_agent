@@ -16,7 +16,7 @@ from knesset.tools.metrics import (
     metric,
     top_participants,
 )
-from knesset.tools.research import facets, get_document, search_text, share_of_words
+from knesset.tools.research import facets, get_document, search_text
 from knesset.tools.sql import describe_schema, make_chart, sql_query
 from knesset.tools.summary import committee_discussions, get_document_summary
 from knesset.tools.verify import get_chunks, rerun_sql
@@ -40,7 +40,6 @@ AGENT_TOOLS: dict[str, list[Callable[..., dict]]] = {
         search_text,
         get_document,
         facets,
-        share_of_words,
         top_participants,
         compute,
         resolve_entity,
@@ -49,7 +48,6 @@ AGENT_TOOLS: dict[str, list[Callable[..., dict]]] = {
         committee_discussions,
         search_text,
         facets,
-        share_of_words,
         get_document_summary,
         get_document,
     ],

@@ -543,6 +543,13 @@ def test_traces_cli(monkeypatch):
     out = CliRunner().invoke(app, ["traces", "--n", "5"])
     assert out.exit_code == 0, out.output
     assert "path plan → finish · verdict pass · $0.050 · steps 4 · 40 s · cites True" in out.output
+    spans[0]["context"]["span_id"], spans[1]["context"] = "s1", {"span_id": "s2"}
+    spans[1] |= {"parent_id": "s1", "start_time": "2026-11-24T10:00:01Z", "span_kind": "TOOL",
+                 "attributes": {"tool": {"args": '{"committee": [4186]}'},
+                                "output": {"value": "found 3 topics"}}}  # fmt: skip
+    md = tracing.trace_markdown("t1")
+    assert "**Question:** כמה?" in md and "  - **agent.analyst** (TOOL)" in md
+    assert 'tool.args: {"committee": [4186]}' in md and "output: found 3 topics" in md
 
 
 def test_agents_config_names_every_agent_with_a_priced_model():

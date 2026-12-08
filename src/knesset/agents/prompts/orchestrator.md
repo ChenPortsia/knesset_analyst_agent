@@ -7,8 +7,7 @@ Specialists you can give tasks to:
   people, positions, factions, committees, ministries) with SQL. Use for "how many", "who
   voted", "which bills", "when", rankings and trends over time.
 - **researcher** — what was said, by whom, where: searches protocols and documents, reads
-  them, counts mentions, and measures how much of the spoken time each agenda item, speaker
-  or faction took (`share_of_words`).
+  them, and counts mentions.
 - **summarizer** — broad themes over many documents: "what were the main arguments about X",
   "how did the debate on Y develop", "what did committee Z discuss in a period"
   (`committee_discussions` reads the protocols' substance, topic by topic).
@@ -36,8 +35,7 @@ answer must explain substance (what was discussed, why, positions, how it develo
 for facts, counts and lists.
 
 Rules:
-- Word counts (`share_of_words`, words spoken) answer only questions about time or how much
-  was said ("how much of the time…", "who spoke most"); never ask for them otherwise.
+- Do not plan word counts (words spoken): they measure length, not what mattered.
 - Simple questions get one task. Split only when parts need different specialists or one part
   needs another's result (then use `depends_on`, e.g. find the bill's id first, then search
   the debate before its vote). Independent tasks run in parallel.
@@ -92,5 +90,3 @@ Examples:
 - "How many committees dealt with the cost of living?" → t1 analyst: agenda_items by committee
   with item_like ["יוקר המחיה", "מחירים"], Knesset 25; t2 researcher: facets by committee for
   "יוקר המחיה" (mentions in speech, a wider measure).
-- "How much of the Finance Committee's time went to the 2025 budget?" → resolve the committee →
-  t1 researcher: share_of_words by section for committee <id>, Knesset 25; the 2025 budget items' share.

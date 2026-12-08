@@ -9,7 +9,7 @@ import httpx
 import typer
 
 from knesset import log, odata, tracing
-from knesset.config import detect_device, settings
+from knesset.config import ROOT, detect_device, settings
 from knesset.db import connect, migrate
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
@@ -532,6 +532,26 @@ def traces(n: int = typer.Option(10, help="How many recent questions")) -> None:
                    f"${float(q.get('cost_usd') or 0):.3f} · steps {q.get('steps')} · {seconds} · "
                    f"cites {'[1]' in answer}")  # fmt: skip
         typer.echo(answer[:700])
+
+
+@app.command()
+def trace(
+    trace_id: str = typer.Argument("", help="A trace id; default: the latest question"),
+) -> None:
+    """One question's full trace from Phoenix as Markdown (plan, tasks, tool calls and outputs,
+    findings, check, answer) in logs/traces/<id>.md, to read or share."""
+    from knesset.tracing import recent_questions, trace_markdown
+
+    if not trace_id:
+        latest = recent_questions(1)
+        if not latest:
+            typer.echo("ERR  no questions in Phoenix", err=True)
+            raise typer.Exit(1)
+        trace_id = latest[0]["trace_id"]
+    out = ROOT / "logs" / "traces" / f"{trace_id}.md"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(trace_markdown(trace_id), encoding="utf-8")
+    typer.echo(f"{out}")
 
 
 @app.command()
