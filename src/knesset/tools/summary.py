@@ -76,7 +76,8 @@ def longest_turns(pool: list[Window], k: int) -> list[Window]:
 
 @tool
 def committee_discussions(
-    committee: list[int],
+    committee: list[int] | None = None,
+    about: list[str] | None = None,
     date_from: str | None = None,
     date_to: str | None = None,
     knesset: list[int] | None = None,
@@ -87,8 +88,18 @@ def committee_discussions(
     by title, biggest discussions first (sessions, dates), each with the most relevant passages of
     the discussion: the longest relevant turns, one per speaker (speaker, date, text) — read
     the concrete issues, amounts, positions, disputes and outcomes from them. Committee ids
-    from resolve_entity (one per Knesset)."""
-    cond, p = ["d.committee_id = any(%(cm)s)", "s.title is not null"], {"cm": committee}
+    from resolve_entity (one per Knesset). `about`: keep only agenda items whose title has one
+    of these words (short stems and variants: דיור, שיכון, דירה, משכנתא); without `committee`
+    it looks across all committees and names each topic's committees."""
+    if not committee and not about:
+        raise ValueError("give committee ids, `about` words, or both")
+    cond, p = ["d.committee_id is not null", "s.title is not null"], {}
+    if committee:
+        cond.append("d.committee_id = any(%(cm)s)")
+        p["cm"] = committee
+    if about:
+        cond.append("s.title ilike any(%(about)s)")
+        p["about"] = [f"%{w.strip()}%" for w in about if w.strip()]
     if knesset:
         cond.append("d.knesset_num = any(%(k)s)")
         p["k"] = knesset
@@ -100,12 +111,14 @@ def committee_discussions(
         p["to"] = date_to
     p["n"] = min(max(topics, 1), 12)
     groups, sql = query(
-        f"""select s.title, count(distinct s.doc_id) as sessions,
+        f"""select s.title, array_agg(distinct cm.committee_name) as committees,
+                   count(distinct s.doc_id) as sessions,
                    min(d.doc_date)::date as first_date, max(d.doc_date)::date as last_date,
                    array_agg(distinct s.doc_id) as doc_ids,
                    array_agg(distinct s.item_type_id || ':' || s.item_id)
                        filter (where s.item_id is not null) as items
             from text.sections s join text.documents d using (doc_id)
+                 left join marts.dim_committee cm on cm.committee_id = d.committee_id
             where {" and ".join(cond)}
             group by s.title order by sum(s.n_words) desc limit %(n)s""",
         p,

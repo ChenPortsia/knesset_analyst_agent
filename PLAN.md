@@ -207,6 +207,7 @@ A **supervisor (orchestrator) graph** in LangGraph delegates to specialist agent
 ### Guardrails
 
 - Max 12 agent steps and max 2 re-delegations per question, a per-question token and cost cap, and a 150 s overall timeout (90 s until 24 Nov 2026). When a limit is hit, answer with what's known and say so.
+- Per specialist task (8 Dec 2026): at most 8 model calls and 5 tool calls (the verifier 10); calls past the cap are not run.
 - SQL runs only as `agent_ro`: SELECT only, auto `LIMIT 200`.
 - Scope (3 Dec 2026): the planner decides `scope` in its own call (no separate safety model):
   questions outside the Knesset (`off_topic`), asking for a political side or voting advice

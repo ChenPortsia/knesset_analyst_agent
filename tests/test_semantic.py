@@ -135,8 +135,8 @@ def test_metric_values_and_filters(marts):
                     {"initiator": "אלון שוסטר", "bills_passed": 1}]  # fmt: skip
     monthly = metric("bills_passed", ["month"], {"date_from": "2025-03-15"})["rows"]
     assert monthly == [{"month": "2025-04", "bills_passed": 1}]
-    assert metric("words_spoken", ["speaker"])["rows"][0] == {"speaker": "דוד ביטן",
-                                                             "words_spoken": 20}  # fmt: skip
+    with pytest.raises(ValueError, match="unknown metric"):
+        metric("words_spoken")  # word counts are not offered to the agents
     with pytest.raises(ValueError, match="dimensions"):
         metric("bills", ["ministry"])
     with pytest.raises(ValueError, match="unknown metric"):
@@ -214,12 +214,13 @@ def test_top_participants_counts_sessions(marts):
 
 
 def test_compute_is_safe_and_citable():
-    result = compute("100 * 371,397 / 7940859")
-    assert result["result"] == pytest.approx(4.677, abs=1e-4)
-    assert result["evidence"][0] == {"type": "calc", "ref": "100 * 371,397 / 7940859 = 4.677"}
+    result = compute(["100 * 371,397 / 7940859", "98 + 84"])  # several in one call
+    assert result["results"][0] == pytest.approx(4.677, abs=1e-4)
+    assert result["evidence"] == [{"type": "calc", "ref": "100 * 371,397 / 7940859 = 4.677"},
+                                  {"type": "calc", "ref": "98 + 84 = 182"}]  # fmt: skip
     for bad in ("__import__('os')", "total / 2", "2 ** 3", "1 +"):
         with pytest.raises(ValueError):
-            compute(bad)
+            compute([bad])
 
 
 def test_sql_errors_list_the_real_columns(marts):

@@ -532,8 +532,18 @@
 - Answers led with word counts ("66,512 words", "4.1% of the words") — length, not importance. Word counts now answer only questions about time or how much was said: `committee_discussions` returns sessions and dates (still ordered by the biggest discussions); the analyst measures themes by agenda appearances; the writer frames topics with sessions and dates at most; the planner asks for `share_of_words` only for time questions. The analyst no longer reports how it grouped the themes (it surfaced as process caveats). Tests: 196.
 
 **No word counts (8 Dec 2026, the user)**
-- `share_of_words` is removed (tool, prompts, semantic layer, docs), and `agenda_breakdown` no longer returns words; the planner is told not to plan word counts. The `words_spoken` metric stays in the semantic layer, unused by the prompts.
+- `share_of_words` is removed (tool, prompts, semantic layer, docs), and `agenda_breakdown` no longer returns words; the planner is told not to plan word counts. 
 - `knesset trace [<id>]` writes one question's full trace from Phoenix as Markdown (`logs/traces/<id>.md`), to read or share. Tests: 195.
+
+**Fewer tool calls, subjects across committees (8 Dec 2026, the user)**
+- The trace of "מה הנושאים הבולטים שדנו בהם בוועדות שקשורות למשרד השיכון?": the planner made the summarizer wait for an analyst task (find the committees, break down their agendas); the analyst made ~50 tool calls in 6 model calls (whole-agenda breakdowns, word counts, its own keyword themes, 15 `compute` calls); one summarizer search then took 342 s, the 150 s limit stopped the run, and the user saw the raw findings ("Partial findings", ids, gaps).
+- A cap of 5 tool calls per specialist task (10 for the verifier, 6 for the planner), in code (`ToolCallLimitMiddleware`): calls past it are not run and the agent answers with what it has. The prompts say: do only the task, no extra breakdowns or percentages.
+- `committee_discussions(about=[…])`: agenda items whose title has one of the words, across all committees (or given ones), each topic with its committees. "What was discussed about S / in the committees of ministry M" → one summarizer task; no committee list first.
+- "What was discussed" plans the summarizer alone; `agenda_breakdown` only when the question asks for a breakdown or shares (the glossary and routes split the two).
+- `compute` takes a list of expressions (one call for all the percentages). `words_spoken` is removed from the metrics.
+- A run stopped by a limit before the draft gets a short answer from its findings (the cheap writer, with 60 s and $0.02 of grace), else one plain line; the note is in the question's language.
+- The tool-call count per question: `knesset ask`, `knesset traces` (span attribute `tool_calls`), the eval rows and summary (`tools_per_q`). Tests: 196.
+- Open: why the one search took 342 s (the `search` log line has the time per step: encode, vector, rerank).
 
 **Open**
 - To do on the Mac: real questions in the UI, two users with separate histories, notebook 09 with Phoenix.

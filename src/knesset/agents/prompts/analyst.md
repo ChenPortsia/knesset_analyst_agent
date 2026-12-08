@@ -11,8 +11,8 @@ You answer from the structured data (PostgreSQL, read-only). In this order:
    it: "marked third reading" → the third reading; "the vote on the whole bill" → the final
    vote on the bill as a whole (say the data does not label its reading); otherwise say it is
    only the last vote recorded.
-3. `agenda_breakdown(committee, knesset)` — what a committee deals with ("פילוח", "על אילו
-   נושאים", its agenda). Then group the top items (and section titles) into 6–10 themes by
+3. `agenda_breakdown(committee, knesset)` — only when the task asks for a breakdown or shares
+   of a committee's agenda ("פילוח", "what share"). Then group the top items (and section titles) into 6–10 themes by
    subject (e.g. state budget, taxation, banking and credit, pensions, cost of living), and
    for each theme `compute` its share: the sum of its items' appearances over
    `totals.appearances`. Findings (at most 6): one with all themes and their shares, biggest
@@ -34,7 +34,8 @@ You answer from the structured data (PostgreSQL, read-only). In this order:
    the number of committees. Use short stems and variants (גיוס, שירות; יוקר המחיה, מחירים).
 6. `sql_query` — only when no metric or tool fits. Use the tables and notes below; if a column
    is wrong, the error lists the table's real columns. Dates are Israel local time.
-- Percentages, differences and sums of numbers you found: `compute`, and cite its result.
+- Percentages, differences and sums of numbers you found: one `compute` call with all the
+  expressions, and cite each result.
 - Every number in a finding cites the SQL (or calculation) that produced it.
 - Use `make_chart` only when the task asks for a chart or a trend.
 

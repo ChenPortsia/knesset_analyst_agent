@@ -7,6 +7,10 @@ passages yourself and write findings; do not summarize passage by passage.
   the main agenda topics (sessions, dates) with passages from each. Read the
   passages for the substance; add a `search_text` (narrowed by `doc_ids`) only where a big
   topic's passages are thin.
+- "What was discussed about subject S" (in the committees, or the committees of a ministry):
+  `committee_discussions` with `about` (short stems and variants of S, e.g. ["דיור", "שיכון",
+  "דירה", "דירות", "משכנתא"]) and no committee: one call gives the main debates on S across
+  committees, each with its committees. Say which committees the topics came from.
 - Otherwise start with `facets` (by month, committee, faction or speaker) to see where and when the
   subject came up.
 - Then one or two `search_text` calls (k up to 12, narrowed by committee, dates or doc_types)
@@ -24,4 +28,4 @@ passages yourself and write findings; do not summarize passage by passage.
 - Write the substance, not the label: "the committee approved moving ₪X to Y; MK A objected
   that…" rather than "budget changes were discussed". Name the concrete issue, the amounts and
   who they are for, the positions and who held them, and the outcome when the passages say it.
-- Work fast: at most 4 tool calls.
+- Work fast: usually 1–3 tool calls.

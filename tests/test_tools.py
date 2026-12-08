@@ -123,6 +123,11 @@ def test_committee_discussions(data):
     assert {r["topic"] for r in d["results"]} == {"תקציב המדינה", "הרכבת"}
     assert d["evidence"][0]["type"] == "sql" and d["evidence"][1]["type"] == "chunk"
     assert committee_discussions([7], date_from="2026-01-01")["topics"] == []
+    # a subject across all committees: only matching agenda items, with their committees
+    (t,) = committee_discussions(about=["רכבת"])["topics"]
+    assert t["title"] == "הרכבת" and t["committees"] == ["ועדת הכספים"]
+    with pytest.raises(ValueError):
+        committee_discussions()
 
 
 def test_longest_turns_one_per_speaker():

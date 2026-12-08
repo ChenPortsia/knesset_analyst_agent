@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, ToolMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from langchain_core.runnables import RunnableLambda
 from test_search import chunks, encode  # noqa: F401
@@ -450,11 +450,17 @@ def test_limits_end_early_with_what_is_known(data, monkeypatch):  # noqa: F811
     monkeypatch.setenv("AGENT_MAX_COST_USD", "0.005")  # spent after two calls
     settings.cache_clear()
     nodes, result, _ = run_graph(Script())
-    assert nodes[-1] == "finish" and "Stopped early: cost limit" in result["answer"]
+    assert nodes[-1] == "finish" and "stopped early (cost limit" in result["answer"]
+    assert "Partial findings" not in result["answer"]
     monkeypatch.setenv("AGENT_MAX_COST_USD", "1")
     monkeypatch.setenv("AGENT_MAX_STEPS", "1")
     settings.cache_clear()
     _, result, _ = run_graph(Script())
+    assert "step limit" in result["answer"]
+    monkeypatch.setenv("AGENT_MAX_STEPS", "3")  # the tasks ran; the draft did not
+    settings.cache_clear()
+    _, result, _ = run_graph(Script())
+    assert result["answer"].startswith("There are 3 people")  # written from the findings
     assert "step limit" in result["answer"]
 
 
@@ -542,7 +548,8 @@ def test_traces_cli(monkeypatch):
     monkeypatch.setattr(tracing.httpx, "get", lambda *a, **k: response)
     out = CliRunner().invoke(app, ["traces", "--n", "5"])
     assert out.exit_code == 0, out.output
-    assert "path plan → finish · verdict pass · $0.050 · steps 4 · 40 s · cites True" in out.output
+    line = "path plan → finish · verdict pass · $0.050 · steps 4 · tools - · 40 s · cites True"
+    assert line in out.output
     spans[0]["context"]["span_id"], spans[1]["context"] = "s1", {"span_id": "s2"}
     spans[1] |= {"parent_id": "s1", "start_time": "2026-11-24T10:00:01Z", "span_kind": "TOOL",
                  "attributes": {"tool": {"args": '{"committee": [4186]}'},
@@ -567,8 +574,37 @@ def test_agents_config_names_every_agent_with_a_priced_model():
 def test_tool_loops_cache_their_prompt():
     from knesset.agents.specialist import middleware
 
-    names = [type(m).__name__ for m in middleware(8)]
-    assert names == ["ModelCallLimitMiddleware", "AnthropicPromptCachingMiddleware"]
+    names = [type(m).__name__ for m in middleware(8, 5)]
+    assert names == ["ModelCallLimitMiddleware", "ToolCallLimitMiddleware",
+                     "AnthropicPromptCachingMiddleware"]  # fmt: skip
+
+
+def test_tool_calls_past_the_cap_are_not_run():
+    """Seven calls in one turn: five run, the rest come back as errors and the agent answers."""
+    from langchain.agents import create_agent
+    from langchain_core.tools import tool
+
+    from knesset.agents.specialist import middleware
+
+    ran = []
+
+    @tool
+    def count(n: int) -> str:
+        """Count."""
+        ran.append(n)
+        return "ok"
+
+    class Model(FakeChat):
+        def _generate(self, messages, stop=None, run_manager=None, **kw):
+            done = any(isinstance(m, ToolMessage) for m in messages)
+            calls = [{"name": "count", "args": {"n": i}, "id": f"c{i}"} for i in range(7)]
+            msg = AIMessage("done") if done else AIMessage("", tool_calls=calls)
+            return ChatResult(generations=[ChatGeneration(message=msg)])
+
+    agent = create_agent(Model(script=None, agent="x"), tools=[count],
+                         middleware=middleware(8, 5))  # fmt: skip
+    messages = agent.invoke({"messages": [HumanMessage("go")]})["messages"]
+    assert len(ran) == 5 and messages[-1].content == "done"
 
 
 def test_a_cut_off_revision_keeps_the_draft(data, monkeypatch):  # noqa: F811

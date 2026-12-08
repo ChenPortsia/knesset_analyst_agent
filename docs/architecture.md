@@ -83,7 +83,7 @@ flowchart TB
 |---|---|---|
 | Glossary | question words → their meaning in the data ("עברו" = `is_passed`, "כמה זמן" = spoken words, "ארגונים שהופיעו" = attendance lists) | every agent |
 | Entities | each table: key, columns, pitfalls (`fct_vote` has no `knesset_num`; committee ids change per Knesset) | analyst; text tables for researcher and summarizer |
-| Metrics | governed counts and sums (`bills_passed`, `committee_sessions`, `queries`, `mk_votes`, `words_spoken`, `attendance`, …) with their dimensions | analyst, through the `metric` tool |
+| Metrics | governed counts and sums (`bills_passed`, `committee_sessions`, `queries`, `mk_votes`, `attendance`, …) with their dimensions | analyst, through the `metric` tool |
 | Routes | which kind of question goes to which agent and tool | orchestrator, researcher |
 
 `knesset/semantic.py` puts each agent's part into its prompt and compiles a metric with its

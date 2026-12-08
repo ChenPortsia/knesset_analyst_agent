@@ -24,8 +24,10 @@ glossary:
     means: a role in `fct_person_position` (`position_desc`, start and finish dates).
   - terms: [ארגונים שהופיעו, מוזמנים, נוכחים, attended, organizations that appeared]
     means: the protocols' attendance lists (`text.participants`), not names mentioned in speech.
-  - terms: [פילוח, על מה דיברו, נושאים בוועדה, agenda, what did they discuss]
-    means: "agenda counts are the frame (`agenda_breakdown`); the substance is in the protocols (`committee_discussions`)."
+  - terms: [על מה דיברו, נושאים בוועדה, מה נדון, what did they discuss]
+    means: "the substance, in the protocols (`committee_discussions`); agenda counts do not say what was said."
+  - terms: [פילוח, איזה חלק, agenda breakdown, what share]
+    means: "shares of the agenda (`agenda_breakdown`)."
   - terms: [כמה ועדות עסקו, אילו ועדות דנו, which committees dealt with]
     means: "committees with the subject on their agenda (`agenda_items` by committee, `item_like`); mentions in speech are wider."
   - terms: [ניהל את הישיבה, ממלא מקום, מחליף, chaired, substitute]
@@ -231,19 +233,6 @@ metrics:
       chair: {expr: sp.chair_name, key: sp.chair_person_id}
       chair_faction: sp.chair_faction
       type: sp.type_desc
-  words_spoken:
-    describe: Words spoken in protocols (a proxy for time; no timestamps exist)
-    from: text.section_speakers sp join text.sections s using (doc_id, ord) join text.documents d using (doc_id)
-    value: sum(sp.n_words)
-    date: d.doc_date
-    dims:
-      knesset: d.knesset_num
-      committee: {expr: "coalesce(cm.committee_name, '(מליאה)')", key: d.committee_id,
-                  join: left join marts.dim_committee cm on cm.committee_id = d.committee_id}
-      speaker: {expr: "coalesce(p.full_name, sp.speaker_raw)", key: sp.person_id,
-                join: left join marts.dim_person p on p.person_id = sp.person_id}
-      section: s.title
-      bill: {expr: s.title, key: "case when s.item_type_id = 2 then s.item_id end"}
   attendance:
     describe: Sessions attended, from the protocols' attendance lists
     from: text.participants pa join text.documents d using (doc_id)
@@ -263,8 +252,10 @@ routes:
     use: analyst → `metric` (sql_query only when no metric fits)
   - ask: how a bill was voted (totals, by faction); which vote was the final one
     use: analyst → `bill_votes`
-  - ask: what a committee discussed (פילוח)
-    use: summarizer → `committee_discussions`; analyst → `agenda_breakdown` (shares)
+  - ask: what a committee, or the committees, discussed about a subject (a ministry's committees too)
+    use: summarizer → `committee_discussions` (committee ids, or `about` words across committees)
+  - ask: a breakdown or shares of a committee's agenda (פילוח)
+    use: analyst → `agenda_breakdown`
   - ask: which / how many committees dealt with a subject
     use: analyst → `agenda_items` by committee, `item_like`; researcher → `facets` by committee
   - ask: who chaired sessions (official chair or substitute), and did those sessions differ

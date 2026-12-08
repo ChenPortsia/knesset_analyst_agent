@@ -45,6 +45,12 @@ class Budget:
         if time.monotonic() - self.started > self.timeout_s:
             raise LimitReached(f"time limit ({self.timeout_s:.0f} s) reached")
 
+    def grace(self, seconds: float = 60, usd: float = 0.02) -> None:
+        """A little more time and money, for one short answer from what a stopped run found."""
+        with self.lock:
+            self.timeout_s = time.monotonic() - self.started + seconds
+            self.max_cost_usd = self.usage.cost_usd + usd
+
     @property
     def left_usd(self) -> float:
         return max(self.max_cost_usd - self.usage.cost_usd, 0.0)

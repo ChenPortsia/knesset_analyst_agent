@@ -390,6 +390,7 @@ def ask(
             typer.echo(f"[{s['n']}] {s['type']} {s['ref'][:120]} {s.get('url') or ''}")
         u = done["usage"]
         typer.echo(f"\n${u['cost_usd']:.3f} · {u['calls']} calls · {u['steps']} steps · "
+                   f"{u.get('tool_calls', 0)} tool calls · "
                    f"{u['seconds']} s · {tracing.trace_link(done['trace_id'])}")  # fmt: skip
         typer.echo(f'follow up: knesset ask "…" --thread {done["thread_id"]}')
     tracing.flush()
@@ -529,7 +530,8 @@ def traces(n: int = typer.Option(10, help="How many recent questions")) -> None:
         answer = str(q.get("answer") or q.get("output.value") or "")
         typer.echo(f"\n=== {start[:19]}  {q.get('question', '')}")
         typer.echo(f"path {q.get('path')} · verdict {q.get('verdict') or '-'} · "
-                   f"${float(q.get('cost_usd') or 0):.3f} · steps {q.get('steps')} · {seconds} · "
+                   f"${float(q.get('cost_usd') or 0):.3f} · steps {q.get('steps')} · "
+                   f"tools {q.get('tool_calls', '-')} · {seconds} · "
                    f"cites {'[1]' in answer}")  # fmt: skip
         typer.echo(answer[:700])
 

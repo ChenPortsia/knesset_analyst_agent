@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from langchain.agents import create_agent
-from langchain.agents.middleware import ModelCallLimitMiddleware
+from langchain.agents.middleware import ModelCallLimitMiddleware, ToolCallLimitMiddleware
 from langchain.agents.structured_output import ProviderStrategy, StructuredOutputError
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from pydantic import BaseModel, Field
@@ -33,6 +33,10 @@ MAX_FINDINGS = 6  # per task, most important first: shorter drafts, fewer claims
 # the summarizer covers several topics: one finding per statement, so each cites its own passage
 MAX_FINDINGS_BY_AGENT = {"summarizer": 12}
 MAX_CALLS = 8  # model calls per specialist task (middleware)
+# tool calls per task: past the cap a call is not run and the agent is told to answer with
+# what it has; the verifier checks up to 12 findings, so it gets more
+MAX_TOOL_CALLS = 5
+MAX_TOOL_CALLS_BY_AGENT = {"verifier": 10}
 
 
 class Answer(BaseModel):
@@ -60,13 +64,14 @@ def prompt(name: str) -> str:
     return "\n\n".join(parts + [brief(name)]).strip()
 
 
-def middleware(max_calls: int) -> list:
-    """A cap on model calls, and prompt caching of the system prompt, tools and history: a tool
-    loop resends them on every call (ignored for non-Anthropic models)."""
+def middleware(max_calls: int, max_tool_calls: int) -> list:
+    """Caps on model and tool calls, and prompt caching of the system prompt, tools and
+    history: a tool loop resends them on every call (ignored for non-Anthropic models)."""
     from langchain_anthropic.middleware import AnthropicPromptCachingMiddleware
 
     return [
         ModelCallLimitMiddleware(run_limit=max_calls, exit_behavior="end"),
+        ToolCallLimitMiddleware(run_limit=max_tool_calls, exit_behavior="continue"),
         AnthropicPromptCachingMiddleware(unsupported_model_behavior="ignore"),
     ]
 
@@ -79,7 +84,7 @@ def subgraph(agent: str, model: Any) -> Any:
         tools=tools_for(agent),
         system_prompt=prompt(agent),
         response_format=ProviderStrategy(Verdict if agent == "verifier" else Answer),
-        middleware=middleware(MAX_CALLS),
+        middleware=middleware(MAX_CALLS, MAX_TOOL_CALLS_BY_AGENT.get(agent, MAX_TOOL_CALLS)),
         name=agent,
     )
 

@@ -33,7 +33,7 @@ def metric(
     name: str, by: list[str] | None = None, filters: dict[str, Any] | None = None, limit: int = 25
 ) -> dict:
     """A governed metric from the semantic layer (bills, bills_passed, committee_sessions,
-    plenum_sessions, votes, mk_votes, queries, words_spoken, attendance), grouped `by`
+    plenum_sessions, votes, mk_votes, queries, attendance), grouped `by`
     dimensions (e.g. ["committee"], ["month"]) and filtered by dimension values or ids, e.g.
     {"knesset": [25], "committee": [4186], "date_from": "2025-01-01", "date_to": "2025-12-31"}."""
     sql, params = compile_metric(name, by, filters, limit)
@@ -227,14 +227,18 @@ def plain(x: float) -> str:
 
 
 @tool
-def compute(expression: str) -> dict:
-    """Arithmetic on numbers you found, written out, e.g. "100 * 371397 / 7940859" for a
-    percent. Cite the result: the code checks it, not the model."""
-    try:
-        result = round(evaluate(ast.parse(expression.replace(",", ""), mode="eval")), 4)
-    except ZeroDivisionError as e:
-        raise ValueError("division by zero") from e
-    except SyntaxError as e:
-        raise ValueError(f"not an arithmetic expression: {expression!r}") from e
-    ref = f"{expression} = {plain(result)}"
-    return {"result": result, "evidence": [{"type": "calc", "ref": ref}]}
+def compute(expressions: list[str]) -> dict:
+    """Arithmetic on numbers you found, written out, all in one call, e.g.
+    ["100 * 371397 / 7940859", "98 + 84"] for a percent and a sum. Cite each result: the code
+    checks it, not the model."""
+    results, evidence = [], []
+    for expression in expressions:
+        try:
+            result = round(evaluate(ast.parse(expression.replace(",", ""), mode="eval")), 4)
+        except ZeroDivisionError as e:
+            raise ValueError(f"division by zero in {expression!r}") from e
+        except SyntaxError as e:
+            raise ValueError(f"not an arithmetic expression: {expression!r}") from e
+        results.append(result)
+        evidence.append({"type": "calc", "ref": f"{expression} = {plain(result)}"})
+    return {"results": results, "evidence": evidence}

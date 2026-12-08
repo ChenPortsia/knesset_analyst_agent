@@ -374,7 +374,7 @@ def plan(state: State, runtime: Runtime[Context]) -> State:
         tools=[as_tool(resolve_entity)],
         system_prompt=prompt("orchestrator"),
         response_format=ProviderStrategy(Plan),
-        middleware=middleware(6),
+        middleware=middleware(6, 6),
         name="planner",
     )
     messages, result = run_agent(planner, text, ctx.config("plan"))
@@ -617,18 +617,43 @@ def readable(text: str) -> str:
     return IDS.sub("", text)
 
 
+LIMITS_HE = {"time": "מגבלת הזמן", "cost": "מגבלת העלות", "step": "מגבלת הצעדים"}
+
+
+def wrap_up(state: State, ctx: Context, sources: list[dict]) -> Draft | None:
+    """A limit stopped the run before the draft: a short answer from the findings so far (one
+    cheap writer call, with a little grace on the budget), or None when there is nothing."""
+    results = [r for r in state.get("results") or [] if r.get("findings")]
+    if not results:
+        return None
+    ctx.budget.grace()
+    rest = (f"Question: {state['question']}\n\nThe run stopped before all the work was done. "
+            "Write a short answer from the findings above only; do not mention the process."
+            f"\n\nWrite the answer and the caveats in {language(state['question'])}.")  # fmt: skip
+    try:
+        return structured(ctx, "wrap_up", Draft, evidence(results, sources), rest)
+    except Exception:  # noqa: BLE001 — a failed wrap-up falls back to the plain line
+        return None
+
+
 def finish(state: State, runtime: Runtime[Context]) -> State:
     if state.get("declined"):
         turn = {"question": state["question"], "answer": state["answer"]}
         return {"answer": state["answer"], "sources": [], "conversation": [turn]}
     sources = state.get("sources") or sources_of(state.get("results") or [])
-    if state.get("draft"):
-        answer = readable(state["draft"]["answer"])
-        notes = [state["draft"]["caveats"]] if state["draft"]["caveats"] else []
-    else:  # a limit stopped the run before the draft: list the findings
-        answer = "Partial findings:\n" + findings_text(state.get("results") or [], sources)
-        notes = []
     hebrew = language(state["question"]) == "Hebrew"
+    written = state.get("draft") or None
+    if not written and state.get("limit"):
+        found = wrap_up(state, runtime.context, sources)
+        written = found.model_dump() if found else None
+    if written:
+        answer = readable(written["answer"])
+        notes = [written["caveats"]] if written["caveats"] else []
+    else:
+        answer = ("לא הספקתי למצוא תשובה. אפשר לנסות שאלה ממוקדת יותר (ועדה, תקופה, נושא)."
+                  if hebrew else "I could not find an answer in time. Try a narrower question "
+                  "(a committee, a period, a subject).")  # fmt: skip
+        notes = []
     if state.get("verdict", {}).get("status") == "fail" and not state.get("revised"):
         # the checker's issues are in the answer's Check section; here only the warning
         notes.append(
@@ -636,8 +661,10 @@ def finish(state: State, runtime: Runtime[Context]) -> State:
             if hebrew
             else "Not fully verified: some claims could not be checked against the sources."
         )
-    if state.get("limit"):
-        notes.append(f"Stopped early: {state['limit']}.")
+    if limit := state.get("limit"):
+        kind = LIMITS_HE.get(limit.split()[0], "מגבלה")
+        notes.append(f"תשובה חלקית: הריצה נעצרה ב{kind}." if hebrew
+                     else f"Partial answer: the run stopped early ({limit}).")  # fmt: skip
     if notes:
         answer += "\n\n" + "\n".join(f"⚠ {n}" for n in notes)
     if assumed := state.get("assumptions"):  # after the check: they are choices, not claims
@@ -767,6 +794,7 @@ def ask(
                     path.append(node)
                     yield node, change or {}
         final = graph.get_state(config).values
+        tool_calls = sum(len(r.get("artifacts") or []) for r in final.get("results") or [])
         span.set_attribute("path", " → ".join(path))
         span.set_attribute("answer", final.get("answer", "")[:2000])
         span.set_attribute("output.value", final.get("answer", ""))
@@ -774,6 +802,7 @@ def ask(
         span.set_attribute("declined", final.get("declined", ""))
         span.set_attribute("cost_usd", ctx.budget.usage.cost_usd)
         span.set_attribute("steps", ctx.budget.steps)
+        span.set_attribute("tool_calls", tool_calls)  # the specialists' tool calls
         span.set_attribute("cost_by_step", json.dumps(ctx.budget.by_step))  # usage by agent
         trace_id = format(span.get_span_context().trace_id, "032x")
     yield "done", {
@@ -790,6 +819,7 @@ def ask(
         "follow_ups": (final.get("draft") or {}).get("follow_ups") or [],
         "cost_by_step": {k: round(v, 5) for k, v in ctx.budget.by_step.items()},
         "usage": ctx.budget.usage.model_dump() | {"steps": ctx.budget.steps,
+                                                  "tool_calls": tool_calls,
                                                   "seconds": round(time.monotonic() - started, 1)},
         "trace_id": trace_id,
     }  # fmt: skip

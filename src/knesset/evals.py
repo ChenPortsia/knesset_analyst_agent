@@ -68,7 +68,7 @@ def answer_one(
         result["usage"]["cost_usd"] = cost
         return result
     except Exception as e:
-        usage = {"cost_usd": 0.0, "calls": 0, "steps": 0, "seconds": 0}
+        usage = {"cost_usd": 0.0, "calls": 0, "steps": 0, "tool_calls": 0, "seconds": 0}
         error = f"{type(e).__name__}: {e}"[:500]
         return {"answer": "", "sources": [], "verdict": None, "trace_id": "", "error": error,
                 "usage": usage}  # fmt: skip
@@ -128,6 +128,7 @@ def run(
                 "verdict": (result["verdict"] or {}).get("status"),
                 "issues": (result["verdict"] or {}).get("issues", []),  # what the checker flagged
                 "cost_usd": round(u["cost_usd"], 4), "calls": u["calls"], "steps": u["steps"],
+                "tool_calls": u.get("tool_calls", 0),
                 "seconds": u["seconds"], "trace_id": result["trace_id"], "answer": answer,
                 "sources": result["sources"], "models": names, "error": result.get("error"),
                 "revised": result.get("revised", False),
@@ -161,6 +162,7 @@ def summary(results: list[dict]) -> list[dict]:
             "cost_usd": round(cost, 3),
             "usd_per_q": round(cost / len(done), 3),
             "s_per_q": round(sum(r["seconds"] for r in done) / len(done), 1),
+            "tools_per_q": round(sum(r.get("tool_calls", 0) for r in done) / len(done), 1),
         })  # fmt: skip
     return out
 
@@ -197,6 +199,7 @@ def markdown(results: list[dict]) -> str:
     per_question = [
         {"question": r["id"], "config": r["config"], "score": f"{r['score']:.2f}",
          "cited": r["cited"], "$": f"{r['cost_usd']:.3f}", "s": r["seconds"],
+         "tools": r.get("tool_calls", 0),
          "missed": ", ".join(r["missed"])}
         for r in sorted(results, key=lambda r: (r["id"], r["config"])) if "score" in r
     ]  # fmt: skip
