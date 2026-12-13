@@ -2,7 +2,7 @@ COMPOSE := docker compose
 export HOST_UID := $(shell id -u)
 export HOST_GID := $(shell id -g)
 
-.PHONY: backup restore refresh ui a2a up down status migrate dbt registry extract chunk speakers links embed ner warm sync sync-full sync-deletes fixtures test lint fmt notebooks psql logs
+.PHONY: backup restore refresh ui a2a deploy up down status migrate dbt registry extract chunk speakers links embed ner warm sync sync-full sync-deletes fixtures test lint fmt notebooks psql logs
 
 .env:
 	cp .env.example .env
@@ -86,6 +86,12 @@ ui:  # the Chainlit UI natively (models on the local GPU); stops the docker `ui`
 
 a2a:  # the analyst and researcher as A2A services (docker; researcher on CPU)
 	$(COMPOSE) --profile a2a up -d --build agent-analyst agent-researcher
+
+deploy:  # on the home server: the latest main, images rebuilt, services restarted; data untouched
+	git pull --ff-only
+	$(COMPOSE) --profile a2a up -d --build
+	$(COMPOSE) exec -T app knesset migrate
+	$(COMPOSE) exec -T app knesset status
 
 notebooks:
 	uv run --extra embed jupytext --to ipynb --execute notebooks/[0-9]*.py

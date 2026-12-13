@@ -111,7 +111,32 @@ Without Tailscale on the friends' devices: a Cloudflare Tunnel (`cloudflared tun
 `http://localhost:8000` on a domain you own, and a Cloudflare Access application with an email
 allowlist in front of it. The UI's own login still applies.
 
-## 5. Running
+## 5. Updating the code
+
+The code is copied into the images when they are built (not mounted), so a change on the Mac
+reaches the server as: push → pull → rebuild → restart. The database volume is untouched.
+
+1. On the Mac: commit, and merge the change into `main` (the server tracks `main`).
+2. On the server, in the WSL terminal, in the project folder:
+
+   ```bash
+   make deploy
+   ```
+
+   It pulls `main` (fast-forward only), rebuilds the images and restarts the services that
+   changed (UI, scheduler, A2A agents), applies new `sql/NNN_*.sql` migrations, and prints the
+   status. Only the code layer is rebuilt unless `pyproject.toml` or `uv.lock` changed (then
+   the dependencies too: a few minutes). The UI is down for the seconds of its restart, then
+   warms its search models in the background.
+3. If the change touched dbt models: `docker compose exec app knesset dbt build` (or wait for
+   the nightly run). If it added variables to `.env.example`: add them to the server's `.env`
+   by hand (it is not in git), then `make deploy` again.
+
+Avoid deploying around 03:30 (the nightly refresh) and on Sunday 04:15 (the backup). Before a
+migration that changes or drops data, run `make backup` first. Old images pile up on Docker's
+disk: `docker image prune -f` now and then (never `docker volume prune`).
+
+## 6. Running
 
 - Nightly at 03:30 the scheduler runs `knesset daily` (an Israeli IP: the home connection);
   a failed step emails the admin (`ALERT_*` in `.env`).
