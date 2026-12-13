@@ -2,6 +2,7 @@ import hashlib
 
 import pytest
 
+from knesset import search as search_module
 from knesset.db import connect
 from knesset.search import Filters, fuse, search
 
@@ -179,3 +180,11 @@ def test_reranker_reorders_the_pool(chunks):
     assert seen and seen[0] > 1  # the pool, not just k
     assert "נעולה" not in plain_order[0].chunks[0].text
     assert "נעולה" in reranked[0].chunks[0].text
+
+
+def test_warm_runs_each_model_once(monkeypatch):
+    calls = []
+    monkeypatch.setattr(search_module, "_encoder", lambda texts: calls.append("encode") or [[0.0]])
+    monkeypatch.setattr(search_module, "_reranker", lambda q, ts: calls.append("rerank") or [0.0])
+    search_module.warm()
+    assert calls == ["encode", "rerank"]

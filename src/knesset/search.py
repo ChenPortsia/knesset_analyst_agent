@@ -5,6 +5,7 @@ The query is embedded with bge-m3, as the chunks were. Where torch is not instal
 container) or no encoder is given, search falls back to keywords only.
 """
 
+import threading
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
@@ -28,6 +29,7 @@ RERANK_POOL = 20  # fused candidates the reranker scores
 log = structlog.get_logger()
 _encoder: Encode | None = None
 _reranker: Rerank | None = None
+_loading = threading.Lock()  # a question during the warm-up waits for it, not a second load
 
 
 @dataclass
@@ -137,6 +139,11 @@ class Window:
 
 def default_encoder() -> Encode | None:
     """bge-m3 on the local device, loaded once; None where the `embed` extra is missing."""
+    with _loading:
+        return _load_encoder()
+
+
+def _load_encoder() -> Encode | None:
     global _encoder
     if _encoder is None:
         try:
@@ -153,6 +160,11 @@ def default_encoder() -> Encode | None:
 def default_reranker() -> Rerank | None:
     """bge-reranker-v2-m3 (a cross-encoder) on the local device, loaded once; None where the
     `embed` extra is missing."""
+    with _loading:
+        return _load_reranker()
+
+
+def _load_reranker() -> Rerank | None:
     global _reranker
     if _reranker is None:
         try:
@@ -169,6 +181,22 @@ def default_reranker() -> Rerank | None:
         except ImportError:
             return None
     return _reranker
+
+
+def warm() -> None:
+    """Load bge-m3 and the re-ranker and run each once, so the first question does not pay for
+    it (about 20 s on the Mac's GPU, minutes on a container's CPU)."""
+    started = time.perf_counter()
+    if encoder := default_encoder():
+        encoder(["חימום"])
+    if reranker := default_reranker():
+        reranker("חימום", ["חימום"])
+    log.info("search_warm", ms=round((time.perf_counter() - started) * 1000))
+
+
+def warm_in_background() -> None:
+    """warm() in a thread: a server starts at once; the first search waits only for the rest."""
+    threading.Thread(target=warm, daemon=True, name="search-warm").start()
 
 
 def rerank(conn: Any, query: str, top: dict[int, float], k: int, model: Rerank) -> dict[int, float]:

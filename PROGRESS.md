@@ -543,7 +543,8 @@
 - `compute` takes a list of expressions (one call for all the percentages). `words_spoken` is removed from the metrics.
 - A run stopped by a limit before the draft gets a short answer from its findings (the cheap writer, with 60 s and $0.02 of grace), else one plain line; the note is in the question's language.
 - The tool-call count per question: `knesset ask`, `knesset traces` (span attribute `tool_calls`), the eval rows and summary (`tools_per_q`). Tests: 196.
-- Open: why the one search took 342 s (the `search` log line has the time per step: encode, vector, rerank).
+- Search timings (`logs/ask/*.jsonl`, the housing question, CLI on the Mac): the first search 22.8 s (15.6 s warming up bge-m3, 5.9 s the first re-rank), then 2–3 s each (re-rank ≈ 1.7 s); `committee_discussions` ≈ 45 s of the 127 s. The 342 s search was in the docker UI: a cold start on CPU.
+- Warm-up: `search.warm()` loads and runs bge-m3 and the re-ranker once, in a background thread, when the UI starts (`@cl.on_app_startup`) and when an A2A researcher starts; a question during the warm-up waits for it (a lock), not a second load. Log line `search_warm` with its time. `make ui` (native, GPU) is the preferred UI on the Mac.
 
 **Open**
 - To do on the Mac: real questions in the UI, two users with separate histories, notebook 09 with Phoenix.

@@ -44,6 +44,14 @@ STARTERS = [  # (label, question) on the empty chat
 ]  # fmt: skip
 
 
+@cl.on_app_startup
+def warm_search() -> None:
+    """Load the search models when the server starts, not on the first question."""
+    from knesset.search import warm_in_background
+
+    warm_in_background()
+
+
 @cl.set_starters
 async def starters(user: cl.User | None = None) -> list[cl.Starter]:
     return [cl.Starter(label=label, message=question) for label, question in STARTERS]
