@@ -3,6 +3,7 @@ x-app: &app
   build: .
   image: knesset-app
   env_file: .env
+  restart: unless-stopped  # back by itself after a reboot or a crash (not after `docker compose stop`)
   user: "${HOST_UID:-1000}:${HOST_GID:-1000}"  # files in ./logs stay owned by the host user
   environment:
     HOME: /tmp
@@ -23,6 +24,7 @@ x-app: &app
 services:
   db:
     image: pgvector/pgvector:pg17
+    restart: unless-stopped
     shm_size: 2gb  # parallel index builds (HNSW) need shared memory; Docker's default is 64 MB
     # The HNSW index (~2 GB for Knessets 25-26) must fit in shared buffers, or vector search
     # reads from disk (2.3 s instead of ~0.1 s). pg_prewarm reloads the cached pages at startup.
@@ -49,6 +51,7 @@ services:
 
   phoenix:
     image: arizephoenix/phoenix:version-21.1.0
+    restart: unless-stopped
     environment:
       PHOENIX_SQL_DATABASE_URL: postgresql://phoenix:${PHOENIX_DB_PASSWORD}@db:5432/phoenix
       PHOENIX_ENABLE_AUTH: "false"  # reachable only on localhost / Tailscale (PLAN §6)

@@ -23,16 +23,29 @@ Data moves from the Mac with a backup; nothing is recomputed.
    Resources → disk limit); when it fills up, Postgres stops ("No space left on device").
    `docker builder prune -af` and `docker image prune -f` free space safely; never
    `docker volume prune` or `docker system prune --volumes` (they delete the database).
-3. **Never sleep.** In an admin PowerShell:
+3. **Never sleep.** In an admin PowerShell — on power (`ac`) and on battery (`dc`), so a short
+   power cut or a loose cable does not put it to sleep:
 
    ```powershell
    powercfg /change standby-timeout-ac 0
+   powercfg /change standby-timeout-dc 0
    powercfg /change hibernate-timeout-ac 0
+   powercfg /change hibernate-timeout-dc 0
+   powercfg /hibernate off
    powercfg /setacvalueindex SCHEME_CURRENT SUB_BUTTONS LIDACTION 0
+   powercfg /setdcvalueindex SCHEME_CURRENT SUB_BUTTONS LIDACTION 0
    powercfg /setactive SCHEME_CURRENT
    ```
 
-   The third line makes closing the lid do nothing (on power).
+   The `LIDACTION` lines make closing the lid do nothing. Turning the screen off is fine.
+   - **Modern Standby laptops** (`powercfg /a` lists "Standby (S0 Low Power Idle)") still drop
+     into a low-power state when idle, which stops Docker and the network. Keep the screen
+     settings as they are, and in Settings → System → Power: *Screen and sleep* → **Never** for
+     both; if it still sleeps, check what put it to sleep with `powercfg /systemsleepdiagnostics`
+     (it writes an HTML report) and send me the report.
+   - **Windows Update** restarts the machine now and then; set *Active hours* (Settings →
+     Windows Update → Advanced options) to cover the night run (e.g. 01:00–07:00) — and the
+     services come back by themselves anyway (below).
 4. **Back after a power cut.** In the BIOS/UEFI, set *Power on after AC loss* (the name varies:
    *AC Recovery*, *Restore on AC Power Loss*).
 5. **Sign in by itself.** Use Sysinternals *Autologon* (stores the password encrypted), so
@@ -110,6 +123,22 @@ notebook 12 (post-restore checks).
 Without Tailscale on the friends' devices: a Cloudflare Tunnel (`cloudflared tunnel run`) to
 `http://localhost:8000` on a domain you own, and a Cloudflare Access application with an email
 allowlist in front of it. The UI's own login still applies.
+
+### After a reboot: nothing to do
+
+Every service has `restart: unless-stopped`: after a reboot, once Docker Desktop starts (step 5
+above signs in by itself), the database, Phoenix, the UI, the scheduler and the agents start by
+themselves. The data lives in the Docker volume and survives reboots: **do not run `make
+restore` or `make backup` again** — the restore is only for moving the data to a new machine.
+To check that all is up:
+
+```bash
+docker compose ps
+make status
+```
+
+A service you stopped yourself (`docker compose stop ui`) stays stopped until `make up`.
+(The first time after this change: run `make deploy` once, so the containers get the policy.)
 
 ## 5. Updating the code
 
