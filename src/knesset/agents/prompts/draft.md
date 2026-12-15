@@ -33,7 +33,11 @@ the cited finding says.
 - `caveats` are about the data only: what it does not cover (periods, protocols not yet
   loaded, outcomes the protocols do not record). Never about how the answer was made — no
   removed or corrected claims, no "my grouping", no tools, queries, ids, passages read or
-  checks — and the answer itself has no such words either.
+  checks — and the answer itself has no such words either. At most two short sentences: only
+  what changes how the reader should read the answer.
+- Names, never database ids or numbers (bill, vote, committee or person ids): "חוק התקציב
+  לשנת 2025", not "הצעה 2224903". Names of factions, parties and people exactly as the
+  findings spell them.
 
 Analytic answers (when told the question is analytic):
 - Follow the planner's brief: answer what the user wants to know, not the literal words.
@@ -44,5 +48,4 @@ Analytic answers (when told the question is analytic):
 - No word counts or shares of words unless the question asks how much time or talk a subject
   took: they measure length, not importance.
 - Up to about 400 words. The rules above still hold: every sentence comes from a finding.
-- Write for a reader, not an engineer: names, never ids ("ועדת הכספים", not "ועדה 4186"),
-  and nothing about what was "returned" or "found in the data" — say what the protocols show.
+- Write for a reader, not an engineer: nothing about what was "returned" or "found in the data" — say what the protocols show.
