@@ -435,6 +435,9 @@ def fan_out(state: State) -> list[Send] | str:
         context = findings_text(deps, sources_of(deps)) if deps else ""
         if state.get("brief"):
             context = f"What the user wants (the planner's brief): {state['brief']}\n\n{context}"
+        # findings in the question's language: the writer then quotes rather than translates
+        # names (a Haiku translation garbled "Likud" into "הליכוud")
+        context = f"Write the claims in {language(state['question'])}.\n\n{context}".strip()
         sends.append(Send("specialist", {"task": t, "context": context,
                                          "filters": state.get("ui_filters", {})}))  # fmt: skip
     return sends
@@ -612,7 +615,7 @@ def renumber(answer: str, sources: list[dict]) -> tuple[str, list[dict]]:
 
 
 # "(מזהה 4186)", "(id 4193 in the 25th Knesset)", "(מזהה הצעה 2224903, כנסת ה-25)"
-IDS = re.compile(r"\s*\((?:[^()]*\s)?(?:id|מזהה)\s[^()]*\d[^()]*\)", re.IGNORECASE)
+IDS = re.compile(r"\s*\((?:[^()]*\s)?(?:id|מזהה|מספר הצעה)\s[^()]*\d[^()]*\)", re.IGNORECASE)
 
 
 def readable(text: str) -> str:

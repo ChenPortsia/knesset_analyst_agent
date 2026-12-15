@@ -403,6 +403,7 @@ def test_answers_carry_no_ids():
     assert graph.readable("487 sessions (2023)") == "487 sessions (2023)"
     assert graph.readable("חוק התקציב (מזהה הצעה 2224903, כנסת ה-25) סווג") == "חוק התקציב סווג"
     assert graph.readable("the bill (bill id 2224903)") == "the bill"
+    assert graph.readable("החוק (מספר הצעה 2224903, כנסת ה-25) התקבל") == "החוק התקבל"
 
 
 def test_an_out_of_scope_question_is_declined_without_agents(data):  # noqa: F811
