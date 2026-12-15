@@ -404,6 +404,9 @@ def test_answers_carry_no_ids():
     assert graph.readable("חוק התקציב (מזהה הצעה 2224903, כנסת ה-25) סווג") == "חוק התקציב סווג"
     assert graph.readable("the bill (bill id 2224903)") == "the bill"
     assert graph.readable("החוק (מספר הצעה 2224903, כנסת ה-25) התקבל") == "החוק התקבל"
+    assert graph.readable("החוק (ממשלתית, bill_id 2224903) התקבל") == "החוק התקבל"
+    assert graph.readable("ועדה (ועידה 2025)") == "ועדה (ועידה 2025)"  # not an id
+    assert graph.readable("as he said (he paid 5 times)") == "as he said (he paid 5 times)"
 
 
 def test_an_out_of_scope_question_is_declined_without_agents(data):  # noqa: F811
