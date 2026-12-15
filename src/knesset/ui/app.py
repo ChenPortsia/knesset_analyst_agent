@@ -17,6 +17,7 @@ from collections.abc import AsyncIterator, Callable, Iterator
 from typing import Any
 
 import chainlit as cl
+import structlog
 from chainlit.auth import get_current_user
 from chainlit.data import get_data_layer
 from chainlit.data.chainlit_data_layer import ChainlitDataLayer
@@ -30,6 +31,8 @@ from knesset.agents.graph import MAX_QUESTION_CHARS, ask, build, persistence
 from knesset.config import settings
 from knesset.db import connect
 from knesset.ui import files, pages, render, users
+
+log = structlog.get_logger()
 
 ALL = "all"
 DOC_TYPES = {"all": ALL, "committee protocols": "committee_session",
@@ -169,6 +172,14 @@ async def settings_update(values: dict) -> None:
     cl.user_session.set("internals", bool(values.get("internals")))
 
 
+class AskFailed(Exception):
+    """The graph failed in its worker thread: `kind` is the original error's type."""
+
+    def __init__(self, kind: str, error: str):
+        super().__init__(error)
+        self.kind = kind
+
+
 async def in_thread(make: Callable[[], Iterator]) -> AsyncIterator:
     """Iterate a blocking generator (the graph) in a worker thread, with the trace context."""
     loop, queue = asyncio.get_running_loop(), asyncio.Queue()
@@ -178,8 +189,10 @@ async def in_thread(make: Callable[[], Iterator]) -> AsyncIterator:
         try:
             for item in make():
                 loop.call_soon_threadsafe(queue.put_nowait, item)
-        except Exception as e:  # noqa: BLE001 — shown to the user below
-            loop.call_soon_threadsafe(queue.put_nowait, ("error", {"error": repr(e)}))
+        except Exception as e:  # noqa: BLE001 — shown to the user below; the traceback in the log
+            log.exception("ask_failed", error=repr(e)[:500])
+            failure = {"error": repr(e), "kind": type(e).__name__}
+            loop.call_soon_threadsafe(queue.put_nowait, ("error", failure))
         finally:
             loop.call_soon_threadsafe(queue.put_nowait, end)
 
@@ -217,7 +230,7 @@ async def run(question: str, resume: str | None, user: cl.User) -> dict:
         if node == "done":
             done = update
         elif node == "error":
-            raise RuntimeError(update["error"])
+            raise AskFailed(update["kind"], update["error"])
         elif node == "event" and update.get("status") == "started":
             agent = update["agent"]
             step = cl.Step(name=f"{agent} · {render.mode(agent)}", type="tool", show_input=False,
@@ -317,7 +330,8 @@ async def answer(question: str, user: cl.User) -> None:
                 return
             question, resume = "", reply["output"]
     except Exception as e:  # noqa: BLE001 — the user sees a short message; the trace has it
-        await cl.Message(f"Something went wrong: {type(e).__name__}. Please try again.").send()
+        kind = e.kind if isinstance(e, AskFailed) else type(e).__name__
+        await cl.Message(f"Something went wrong ({kind}). Please try again.").send()
         raise
     finally:
         RUNNING.discard(user.identifier)

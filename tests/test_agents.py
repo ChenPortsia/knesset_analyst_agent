@@ -557,6 +557,11 @@ def test_traces_cli(monkeypatch):
     md = tracing.trace_markdown("t1")
     assert "**Question:** כמה?" in md and "  - **agent.analyst** (TOOL)" in md
     assert 'tool.args: {"committee": [4186]}' in md and "output: found 3 topics" in md
+    spans[1]["events"] = [{"name": "exception", "attributes": {
+        "exception.type": "KeyError", "exception.message": "'n'",
+        "exception.stacktrace": "Traceback ... KeyError: 'n'"}}]  # fmt: skip
+    md = tracing.trace_markdown("t1")
+    assert "**error:** KeyError: 'n'" in md and "Traceback ... KeyError" in md
 
 
 def test_agents_config_names_every_agent_with_a_priced_model():
