@@ -129,13 +129,16 @@ def artifacts_of(messages: list) -> list[dict]:
     return out
 
 
-def seen_refs(artifacts: list[dict]) -> dict[tuple[str, str], str | None]:
-    """(type, ref) → url of every piece of evidence the tools returned."""
-    seen: dict[tuple[str, str], str | None] = {}
+def seen_refs(artifacts: list[dict]) -> dict[tuple[str, str], Evidence]:
+    """Every piece of evidence the tools returned, by (type, ref) and by ("id", its id)."""
+    seen: dict[tuple[str, str], Evidence] = {}
     for a in artifacts:
         out = a["output"] if isinstance(a["output"], dict) else {}
         for e in out.get("evidence", []):
-            seen[(e["type"], norm(e["type"], str(e["ref"])))] = e.get("url")
+            ev = Evidence(type=e["type"], ref=str(e["ref"]), url=e.get("url"))
+            seen[(e["type"], norm(e["type"], str(e["ref"])))] = ev
+            if e.get("id"):
+                seen[("id", e["id"])] = ev
     return seen
 
 
@@ -143,13 +146,14 @@ def norm(kind: str, ref: str) -> str:
     return re.sub(r"\s+", " ", ref).strip().lower() if kind in ("sql", "calc") else ref.strip()
 
 
-def keep_seen(findings: list[Finding], seen: dict[tuple[str, str], str | None]) -> list[Finding]:
-    """Evidence the tools returned, with the tool's url (the model may mistype it); a claim
-    left without any evidence becomes low confidence."""
+def keep_seen(findings: list[Finding], seen: dict[tuple[str, str], Evidence]) -> list[Finding]:
+    """Evidence the tools returned, cited by its id or its exact ref, as the tool gave it (the
+    model may mistype a url); a claim left without any evidence becomes low confidence."""
     out = []
     for f in findings:
-        ev = [e.model_copy(update={"url": seen[key]}) for e in f.evidence
-              if (key := (e.type, norm(e.type, e.ref))) in seen]  # fmt: skip
+        found = (seen.get(("id", e.ref.strip())) or seen.get((e.type, norm(e.type, e.ref)))
+                 for e in f.evidence)  # fmt: skip
+        ev = [hit for hit in found if hit]
         out.append(
             f.model_copy(update={"evidence": ev, "confidence": f.confidence if ev else "low"})
         )

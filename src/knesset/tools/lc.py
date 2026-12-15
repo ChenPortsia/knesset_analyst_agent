@@ -1,6 +1,7 @@
 """The tools as LangChain tools, grouped by agent (PLAN.md §7). Results are compact JSON
 strings; a ValueError (bad filter, bad SQL, …) is returned to the agent as text to fix."""
 
+import hashlib
 import json
 from collections.abc import Callable
 
@@ -55,6 +56,12 @@ AGENT_TOOLS: dict[str, list[Callable[..., dict]]] = {
 }
 
 
+def evidence_id(e: dict) -> str:
+    """A short, stable id for one piece of evidence: agents cite it instead of copying a long
+    SQL query or calculation (they paraphrase those, and a paraphrase matches nothing)."""
+    return "e" + hashlib.sha1(f"{e['type']}:{e['ref']}".encode()).hexdigest()[:6]
+
+
 def as_tool(fn: Callable[..., dict]) -> StructuredTool:
     schema = StructuredTool.from_function(fn).args_schema
 
@@ -63,6 +70,8 @@ def as_tool(fn: Callable[..., dict]) -> StructuredTool:
             result = fn(**kwargs)
         except (ValueError, psycopg.Error) as e:  # the agent's mistake: tell it, so it retries
             raise ToolException(str(e)) from e
+        for e in result.get("evidence", []):
+            e["id"] = evidence_id(e)
         return json.dumps(result, ensure_ascii=False, separators=(",", ":"))
 
     return StructuredTool(

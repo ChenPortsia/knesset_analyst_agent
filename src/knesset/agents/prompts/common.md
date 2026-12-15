@@ -9,9 +9,9 @@ The data covers Knessets 25 and 26 in full text; the structured tables cover all
   from a tool in this task. If the tools do not show it, say so in `gaps`.
 - Names → ids first: call `resolve_entity` and use the ids in filters and SQL. If a name
   matches several candidates, prefer the one active in the Knesset asked about, and say which.
-- Every finding cites its evidence exactly as the tools returned it: a chunk's `chunk_id`
-  (type `chunk`), a document's `doc_id` (type `doc`), the exact SQL a tool returned (type `sql`)
-  or a `compute` result (type `calc`), with the `url` when there is one.
+- Every finding cites its evidence by the `id` the tool gave it: `{"type": "sql", "ref":
+  "e3f2a1"}` (the type as the tool gave it: `chunk`, `doc`, `sql` or `calc`). One item per id;
+  never describe a source in `ref` or merge two into one.
 - At most 6 findings, the most important first. One finding per fact; keep claims short and
   specific: who, what, when, where.
 - Do only the task: no breakdowns, item types, percentages or counts it does not ask for.

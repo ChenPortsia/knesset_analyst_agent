@@ -191,11 +191,43 @@ def test_keep_seen_drops_invented_evidence_and_fixes_urls():
         Evidence(type="chunk", ref="9"),
     ]
     f = Finding(claim="x", confidence="high", evidence=evidence)
-    (kept,) = keep_seen([f], {("chunk", "7"): "https://fs.knesset.gov.il/25/a.doc"})
+    url = "https://fs.knesset.gov.il/25/a.doc"
+    (kept,) = keep_seen([f], {("chunk", "7"): Evidence(type="chunk", ref="7", url=url)})
     assert [e.ref for e in kept.evidence] == ["7"] and kept.confidence == "high"
-    assert kept.evidence[0].url == "https://fs.knesset.gov.il/25/a.doc"
+    assert kept.evidence[0].url == url
     (gone,) = keep_seen([f], {})
     assert gone.evidence == [] and gone.confidence == "low"
+
+
+def test_findings_cite_evidence_by_id():
+    """The analyst cited bill_votes by a description and merged two calculations: matched
+    nothing. Tools now give each piece an id; a finding citing the id gets the real source."""
+    from knesset.agents.specialist import seen_refs
+    from knesset.tools.lc import evidence_id
+    from knesset.tools.metrics import compute
+
+    sql = {"type": "sql", "ref": "select n_for from marts.fct_vote where vote_id = 43638"}
+    calc = compute(["4 + 32", "8 + 4"])
+    artifacts = [
+        {"output": {"evidence": [sql | {"id": evidence_id(sql)}]}},
+        {"output": {"evidence": [e | {"id": evidence_id(e)} for e in calc["evidence"]]}},
+    ]
+    seen = seen_refs(artifacts)
+    cited = [
+        Evidence(type="sql", ref=evidence_id(sql)),
+        Evidence(type="calc", ref=evidence_id(calc["evidence"][1])),
+        Evidence(type="sql", ref="bill_votes(2224903): 66 for"),
+    ]  # a description: dropped
+    (kept,) = keep_seen([Finding(claim="66 for", confidence="high", evidence=cited)], seen)
+    assert [e.ref for e in kept.evidence] == [sql["ref"], "8 + 4 = 12"]  # fmt: skip
+
+
+def test_tools_give_each_piece_of_evidence_an_id(data):  # noqa: F811
+    from knesset.tools.lc import as_tool, evidence_id
+
+    out = json.loads(as_tool(graph.sql_query).invoke({"sql": "select 1 as x"}))
+    (ev,) = out["evidence"]
+    assert ev["id"] == evidence_id(ev) and len(ev["id"]) == 7
 
 
 def test_specialist_subgraph_cites_only_what_it_saw(data):  # noqa: F811
@@ -369,6 +401,8 @@ def test_answers_carry_no_ids():
     assert graph.readable("ועדת הכספים (מזהה 4186) דנה") == "ועדת הכספים דנה"
     assert graph.readable("ועדת הכלכלה (id 4193 in the 25th Knesset).") == "ועדת הכלכלה."
     assert graph.readable("487 sessions (2023)") == "487 sessions (2023)"
+    assert graph.readable("חוק התקציב (מזהה הצעה 2224903, כנסת ה-25) סווג") == "חוק התקציב סווג"
+    assert graph.readable("the bill (bill id 2224903)") == "the bill"
 
 
 def test_an_out_of_scope_question_is_declined_without_agents(data):  # noqa: F811

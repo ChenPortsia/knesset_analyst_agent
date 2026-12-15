@@ -10,6 +10,7 @@ x-app: &app
     DB_HOST: db
     DB_PORT: "5432"
     PHOENIX_URL: http://phoenix:6006
+    PHOENIX_PUBLIC_URL: http://localhost:6006  # trace links, opened in the server's browser
     TZ: Asia/Jerusalem  # supercronic schedules run in Israel time
     HF_HOME: /app/logs/hf  # downloaded models (bge-m3, reranker, NER) survive restarts
   volumes:
