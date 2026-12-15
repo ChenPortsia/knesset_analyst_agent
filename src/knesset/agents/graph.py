@@ -611,7 +611,8 @@ def renumber(answer: str, sources: list[dict]) -> tuple[str, list[dict]]:
     return answer, [s | {"n": new[s["n"]]} for s in kept]
 
 
-IDS = re.compile(r"\s*\((?:id|מזהה)\s+\d+[^)]*\)", re.IGNORECASE)
+# "(מזהה 4186)", "(id 4193 in the 25th Knesset)", "(מזהה הצעה 2224903, כנסת ה-25)"
+IDS = re.compile(r"\s*\((?:[^()]*\s)?(?:id|מזהה)\s[^()]*\d[^()]*\)", re.IGNORECASE)
 
 
 def readable(text: str) -> str:

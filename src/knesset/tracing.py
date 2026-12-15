@@ -117,7 +117,8 @@ def span_names(trace_id: str, wait_s: float = 15) -> set[str]:
 
 
 def trace_link(trace_id: str) -> str:
-    return f"{settings().phoenix_url}/redirects/traces/{trace_id}"
+    s = settings()
+    return f"{s.phoenix_public_url or s.phoenix_url}/redirects/traces/{trace_id}"
 
 
 def flatten(d: dict, prefix: str = "") -> dict:

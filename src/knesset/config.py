@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     ui_app_password: str = "change-me-ui"
 
     phoenix_url: str = "http://localhost:6006"
+    phoenix_public_url: str = ""  # for links people open (docker: phoenix_url is the service name)
     # Langfuse Cloud receives the same traces when both keys are set (never logged)
     langfuse_public_key: str = ""
     langfuse_secret_key: str = ""
