@@ -186,4 +186,11 @@ def trace_markdown(trace_id: str, limit: int = 1500) -> str:
         if out := a.get("output.value"):
             text = str(out)[:limit].replace("\n", " ")
             lines.append(f"{pad}  - output: {text}")
+        for e in s.get("events") or []:  # an exception raised through the span, with its trace
+            ea = flatten(e.get("attributes") or {})
+            if e.get("name") == "exception":
+                lines.append(f"{pad}  - **error:** {ea.get('exception.type')}: "
+                             f"{ea.get('exception.message')}")  # fmt: skip
+                if stack := ea.get("exception.stacktrace"):
+                    lines += ["", "```", str(stack)[-3000:], "```", ""]
     return "\n".join(lines) + "\n"
