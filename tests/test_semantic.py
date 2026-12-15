@@ -215,7 +215,7 @@ def test_top_participants_counts_sessions(marts):
 
 def test_compute_is_safe_and_citable():
     result = compute(["100 * 371,397 / 7940859", "98 + 84"])  # several in one call
-    assert result["results"][0] == pytest.approx(4.677, abs=1e-4)
+    assert result["values"][0] == pytest.approx(4.677, abs=1e-4)
     assert result["evidence"] == [{"type": "calc", "ref": "100 * 371,397 / 7940859 = 4.677"},
                                   {"type": "calc", "ref": "98 + 84 = 182"}]  # fmt: skip
     for bad in ("__import__('os')", "total / 2", "2 ** 3", "1 +"):

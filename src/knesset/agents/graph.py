@@ -254,6 +254,8 @@ def passages_of(results: list[dict]) -> dict[str, str]:
         for a in r.get("artifacts", []):
             output = a.get("output") if isinstance(a.get("output"), dict) else {}
             for doc in output.get("results", []):
+                if not isinstance(doc, dict):  # only search hits carry passages
+                    continue
                 for c in doc.get("chunks", []):
                     head = f"{c.get('speaker') or ''} ({doc.get('date') or ''})".strip()
                     out[str(c["chunk_id"])] = f"{head}: {c['text']}"
