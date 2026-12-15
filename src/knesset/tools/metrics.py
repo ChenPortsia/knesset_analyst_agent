@@ -241,4 +241,4 @@ def compute(expressions: list[str]) -> dict:
             raise ValueError(f"not an arithmetic expression: {expression!r}") from e
         results.append(result)
         evidence.append({"type": "calc", "ref": f"{expression} = {plain(result)}"})
-    return {"results": results, "evidence": evidence}
+    return {"values": results, "evidence": evidence}  # not "results": those are search hits

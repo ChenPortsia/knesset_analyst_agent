@@ -623,3 +623,25 @@ def test_a_cut_off_revision_keeps_the_draft(data, monkeypatch):  # noqa: F811
     _, result, _ = run_graph(Script(verdicts=["unsupported"]))
     assert result["answer"].startswith("There are 3 people [1]; the train is late [2].")
     assert "Not fully verified" in result["answer"] and not result["revised"]
+
+
+def test_passages_skip_tool_outputs_that_are_not_search_hits():
+    """A compute result next to a search result: only the search hit's chunks are passages."""
+    from knesset.tools.metrics import compute
+
+    artifacts = [
+        {"tool": "compute", "output": compute(["4 + 32"])},
+        {"tool": "metric", "output": {"results": [66, 52]}},  # any list of plain values
+        {
+            "tool": "search_text",
+            "output": {
+                "results": [
+                    {
+                        "date": "2025-03-24",
+                        "chunks": [{"chunk_id": 7, "speaker": "דוד ביטן", "text": "בעד"}],
+                    }
+                ]
+            },
+        },  # fmt: skip
+    ]
+    assert graph.passages_of([{"artifacts": artifacts}]) == {"7": "דוד ביטן (2025-03-24): בעד"}
